@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Loan {{ loan.loan_id }}</h2>
+<p>Customer: {{ customer.name }} ({{ customer.village }}) — Account: {{ loan.account_no }}</p>
+<p>Principal: {{ loan.principal }} MMK — Rate: {{ loan.rate_percent }}% — Months: {{ loan.months }}</p>
+<p>Monthly payment: <strong>{{ loan.monthly_payment }} MMK</strong> — Status: {{ loan.status }}</p>
+<p>Repaid so far: {{ repaid }} MMK — Remaining due: {{ remaining }} MMK</p>
+
+<h3>Record a repayment</h3>
+<form method="post">
+  <label>Amount (MMK) <input name="amount" type="number" step="0.01" min="0.01" required></label>
+  <button type="submit">Record Repayment</button>
+</form>
+
+<h3>Account history</h3>
+<table>
+  <tr><th>Date</th><th>Type</th><th>Amount (MMK)</th><th>Balance After (MMK)</th><th>Note</th></tr>
+  {% for t in transactions %}
+  <tr><td>{{ t.txn_at }}</td><td>{{ t.txn_type }}</td><td>{{ t.amount }}</td><td>{{ t.balance_after }}</td><td>{{ t.note }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

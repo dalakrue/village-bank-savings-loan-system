@@ -1,0 +1,236 @@
+"""IBM i DB2 repository (live, via ODBC).
+
+Implements the same interface as sqlite_repo.py, against the IBM i
+files created by db/ibmi-ddl.sql in library THET1 on PUB400.
+
+IBM i file names are at most 10 characters, so the tables are:
+  CUSTOMER -> THET1.CUSTOMER
+  SAVINGS_ACCOUNT -> THET1.SAVACCT
+  LOAN -> THET1.LOAN
+  TRANSACTION -> THET1.TRANSACT
+
+Setup (see docs/setup-windows.md):
+  1. Install ACS (free) - it includes the IBM i ODBC driver.
+  2. Create a System DSN named PUB400 (ODBC Data Sources, 64-bit).
+  3. In .env set VB_DB=ibmi, VB_ODBC_DSN=PUB400, VB_ODBC_UID=THET,
+     VB_ODBC_PASSWORD=<your PUB400 password - never in git>.
+  4. pip install pyodbc
+
+pyodbc is imported lazily, so the app still runs on SQLite
+without it installed.
+"""
+
+from decimal import Decimal
+
+from app.models import Customer, Loan, SavingsAccount, Transaction
+from app.repositories.base import Repository
+
+
+def _dec(value) -> Decimal:
+    if value is None:
+        return Decimal("0.00")
+    return Decimal(str(value)).quantize(Decimal("0.01"))
+
+
+class IbmiOdbcRepository(Repository):
+    def __init__(self, dsn: str, uid: str, password: str):
+        import pyodbc  # lazy: only needed for the IBM i path
+
+        if not password:
+            raise ValueError(
+                "VB_ODBC_PASSWORD is not set. Put your PUB400 password "
+                "in .env (never in git) or use VB_DB=sqlite."
+            )
+        conn_str = f"DSN={dsn};UID={uid};PWD={password}"
+        self.conn = pyodbc.connect(conn_str, autocommit=True)
+        self.conn.setdecoding(pyodbc.SQL_CHAR, encoding="utf-8")
+        self.conn.setdecoding(pyodbc.SQL_WCHAR, encoding="utf-8")
+
+    def init_db(self):
+        # Tables are created by db/ibmi-ddl.sql in ACS Run SQL Scripts.
+        # This method only checks the connection can read them.
+        self.conn.execute("SELECT COUNT(*) FROM THET1.CUSTOMER")
+
+    def close(self):
+        self.conn.close()
+
+    def _one(self, sql, params=()):
+        cur = self.conn.execute(sql, params)
+        row = cur.fetchone()
+        return row
+
+    def _all(self, sql, params=()):
+        cur = self.conn.execute(sql, params)
+        return cur.fetchall()
+
+    # --- Customers ---
+    def list_customers(self):
+        rows = self._all(
+            "SELECT CUSTOMER_ID, NAME, VILLAGE, PHONE, ID_CARD, CREATED_AT"
+            " FROM THET1.CUSTOMER ORDER BY CUSTOMER_ID"
+        )
+        return [self._customer(r) for r in rows]
+
+    def get_customer(self, customer_id):
+        row = self._one(
+            "SELECT CUSTOMER_ID, NAME, VILLAGE, PHONE, ID_CARD, CREATED_AT"
+            " FROM THET1.CUSTOMER WHERE CUSTOMER_ID = ?",
+            (customer_id,),
+        )
+        return self._customer(row) if row else None
+
+    def save_customer(self, customer: Customer) -> Customer:
+        cur = self.conn.execute(
+            "INSERT INTO THET1.CUSTOMER (NAME, VILLAGE, PHONE, ID_CARD)"
+            " VALUES (?, ?, ?, ?)",
+            (customer.name, customer.village, customer.phone, customer.id_card),
+        )
+        cur.execute("SELECT IDENTITY_VAL_LOCAL() FROM SYSIBM.SYSDUMMY1")
+        customer.customer_id = int(cur.fetchone()[0])
+        return customer
+
+    # --- Savings accounts ---
+    def list_accounts(self):
+        rows = self._all(
+            "SELECT ACCOUNT_NO, CUSTOMER_ID, BALANCE, RATE_PERCENT,"
+            " OPENED_AT, STATUS FROM THET1.SAVACCT ORDER BY ACCOUNT_NO"
+        )
+        return [self._account(r) for r in rows]
+
+    def get_account(self, account_no):
+        row = self._one(
+            "SELECT ACCOUNT_NO, CUSTOMER_ID, BALANCE, RATE_PERCENT,"
+            " OPENED_AT, STATUS FROM THET1.SAVACCT WHERE ACCOUNT_NO = ?",
+            (account_no,),
+        )
+        return self._account(row) if row else None
+
+    def save_account(self, account: SavingsAccount) -> SavingsAccount:
+        existing = self.get_account(account.account_no)
+        if existing is None:
+            self.conn.execute(
+                "INSERT INTO THET1.SAVACCT"
+                " (ACCOUNT_NO, CUSTOMER_ID, BALANCE, RATE_PERCENT, STATUS)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (account.account_no, account.customer_id,
+                 str(account.balance), str(account.rate_percent),
+                 account.status),
+            )
+        else:
+            self.conn.execute(
+                "UPDATE THET1.SAVACCT SET BALANCE = ?, RATE_PERCENT = ?,"
+                " STATUS = ? WHERE ACCOUNT_NO = ?",
+                (str(account.balance), str(account.rate_percent),
+                 account.status, account.account_no),
+            )
+        return account
+
+    def next_account_no(self) -> str:
+        row = self._one(
+            "SELECT MAX(ACCOUNT_NO) FROM THET1.SAVACCT"
+        )
+        last = row[0].strip() if row and row[0] else "SV-0000"
+        number = int(last.split("-")[1]) + 1
+        return f"SV-{number:04d}"
+
+    # --- Loans ---
+    def list_loans(self):
+        rows = self._all(
+            "SELECT LOAN_ID, CUSTOMER_ID, ACCOUNT_NO, PRINCIPAL,"
+            " RATE_PERCENT, MONTHS, MONTHLY_PAYMENT, START_DATE, STATUS"
+            " FROM THET1.LOAN ORDER BY LOAN_ID"
+        )
+        return [self._loan(r) for r in rows]
+
+    def get_loan(self, loan_id):
+        row = self._one(
+            "SELECT LOAN_ID, CUSTOMER_ID, ACCOUNT_NO, PRINCIPAL,"
+            " RATE_PERCENT, MONTHS, MONTHLY_PAYMENT, START_DATE, STATUS"
+            " FROM THET1.LOAN WHERE LOAN_ID = ?",
+            (loan_id,),
+        )
+        return self._loan(row) if row else None
+
+    def save_loan(self, loan: Loan) -> Loan:
+        if loan.loan_id is None:
+            cur = self.conn.execute(
+                "INSERT INTO THET1.LOAN (CUSTOMER_ID, ACCOUNT_NO, PRINCIPAL,"
+                " RATE_PERCENT, MONTHS, MONTHLY_PAYMENT, STATUS)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (loan.customer_id, loan.account_no, str(loan.principal),
+                 str(loan.rate_percent), loan.months,
+                 str(loan.monthly_payment), loan.status),
+            )
+            cur.execute("SELECT IDENTITY_VAL_LOCAL() FROM SYSIBM.SYSDUMMY1")
+            loan.loan_id = int(cur.fetchone()[0])
+        else:
+            self.conn.execute(
+                "UPDATE THET1.LOAN SET STATUS = ? WHERE LOAN_ID = ?",
+                (loan.status, loan.loan_id),
+            )
+        return loan
+
+    # --- Transactions ---
+    def add_transaction(self, txn: Transaction) -> Transaction:
+        cur = self.conn.execute(
+            "INSERT INTO THET1.TRANSACT"
+            " (ACCOUNT_NO, LOAN_ID, TXN_TYPE, AMOUNT, BALANCE_AFTER, NOTE)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (txn.account_no, txn.loan_id, txn.txn_type, str(txn.amount),
+             str(txn.balance_after), txn.note),
+        )
+        cur.execute("SELECT IDENTITY_VAL_LOCAL() FROM SYSIBM.SYSDUMMY1")
+        txn.txn_id = int(cur.fetchone()[0])
+        return txn
+
+    def list_transactions(self, account_no, limit=50):
+        rows = self._all(
+            "SELECT TXN_ID, ACCOUNT_NO, LOAN_ID, TXN_TYPE, AMOUNT,"
+            " BALANCE_AFTER, TXN_AT, NOTE FROM THET1.TRANSACT"
+            " WHERE ACCOUNT_NO = ? ORDER BY TXN_ID DESC"
+            " FETCH FIRST ? ROWS ONLY",
+            (account_no, limit),
+        )
+        return [self._transaction(r) for r in rows]
+
+    def total_repaid(self, loan_id):
+        row = self._one(
+            "SELECT COALESCE(SUM(AMOUNT), 0) FROM THET1.TRANSACT"
+            " WHERE LOAN_ID = ? AND TXN_TYPE = 'LOAN_REPAY'",
+            (loan_id,),
+        )
+        return _dec(row[0])
+
+    # --- Row mapping (pyodbc returns tuples, in SELECT order) ---
+    @staticmethod
+    def _customer(r) -> Customer:
+        return Customer(customer_id=int(r[0]), name=r[1].strip(),
+                        village=r[2].strip(), phone=(r[3] or "").strip(),
+                        id_card=(r[4] or "").strip(),
+                        created_at=str(r[5]) if r[5] else None)
+
+    @staticmethod
+    def _account(r) -> SavingsAccount:
+        return SavingsAccount(account_no=r[0].strip(),
+                              customer_id=int(r[1]), balance=_dec(r[2]),
+                              rate_percent=_dec(r[3]),
+                              opened_at=str(r[4]) if r[4] else None,
+                              status=r[5].strip())
+
+    @staticmethod
+    def _loan(r) -> Loan:
+        return Loan(loan_id=int(r[0]), customer_id=int(r[1]),
+                    account_no=r[2].strip(), principal=_dec(r[3]),
+                    rate_percent=_dec(r[4]), months=int(r[5]),
+                    monthly_payment=_dec(r[6]),
+                    start_date=str(r[7]) if r[7] else None,
+                    status=r[8].strip())
+
+    @staticmethod
+    def _transaction(r) -> Transaction:
+        return Transaction(txn_id=int(r[0]), account_no=r[1].strip(),
+                           loan_id=int(r[2]) if r[2] is not None else None,
+                           txn_type=r[3].strip(), amount=_dec(r[4]),
+                           balance_after=_dec(r[5]),
+                           txn_at=str(r[6]) if r[6] else None,
+                           note=(r[7] or "").strip())

@@ -1,0 +1,6 @@
+# Myanmar Village Bank Savings & Loan System - Python requirements.
+# All free. Install with: pip install -r requirements.txt
+Flask==3.1.0
+# Optional, only for the IBM i path (VB_DB=ibmi). Install it only
+# when you connect to PUB400 via ODBC (see docs/setup-windows.md):
+# pyodbc==5.1.0

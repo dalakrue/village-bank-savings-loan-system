@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Account {{ account.account_no }}</h2>
+<p>Customer: {{ customer.name }} ({{ customer.village }})</p>
+<p>Balance: <strong>{{ account.balance }} MMK</strong> — Rate: {{ account.rate_percent }}% — Status: {{ account.status }}</p>
+
+<h3>Deposit</h3>
+<form method="post">
+  <input type="hidden" name="action" value="deposit">
+  <label>Amount (MMK) <input name="amount" type="number" step="0.01" min="0.01" required></label>
+  <button type="submit">Deposit</button>
+</form>
+
+<h3>Withdraw</h3>
+<form method="post">
+  <input type="hidden" name="action" value="withdraw">
+  <label>Amount (MMK) <input name="amount" type="number" step="0.01" min="0.01" required></label>
+  <button type="submit">Withdraw</button>
+</form>
+
+<h3>Add savings interest</h3>
+<form method="post">
+  <input type="hidden" name="action" value="interest">
+  <label>Days <input name="days" type="number" min="0" required></label>
+  <button type="submit">Add Interest</button>
+</form>
+
+<h3>History</h3>
+<table>
+  <tr><th>Date</th><th>Type</th><th>Amount (MMK)</th><th>Balance After (MMK)</th><th>Note</th></tr>
+  {% for t in transactions %}
+  <tr><td>{{ t.txn_at }}</td><td>{{ t.txn_type }}</td><td>{{ t.amount }}</td><td>{{ t.balance_after }}</td><td>{{ t.note }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

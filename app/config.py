@@ -1,0 +1,29 @@
+"""Configuration for the Village Bank Flask app.
+
+Everything comes from environment variables (see .env.example).
+Defaults run locally on SQLite with no IBM i needed. No password
+is ever written in this file or in git; passwords live only in
+the local .env file, which is git-ignored.
+"""
+
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class Config:
+    SECRET_KEY = os.environ.get("VB_SECRET_KEY", "dev-only-change-me")
+    # Database: "sqlite" (default, local) or "ibmi" (IBM i via ODBC).
+    DB = os.environ.get("VB_DB", "sqlite").lower()
+    SQLITE_PATH = os.environ.get(
+        "VB_SQLITE_PATH", str(BASE_DIR / "instance" / "village-bank.db")
+    )
+    # IBM i / PUB400 via ODBC. UID is safe to set here; the password
+    # must come from the environment (.env), never from git.
+    ODBC_DSN = os.environ.get("VB_ODBC_DSN", "PUB400")
+    ODBC_UID = os.environ.get("VB_ODBC_UID", "THET")
+    ODBC_PASSWORD = os.environ.get("VB_ODBC_PASSWORD", "")
+    # Demo staff login. Change in .env before any real use.
+    STAFF_USER = os.environ.get("VB_STAFF_USER", "staff")
+    STAFF_PASSWORD = os.environ.get("VB_STAFF_PASSWORD", "staff123")

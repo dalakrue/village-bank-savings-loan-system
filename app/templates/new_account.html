@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>New Savings Account</h2>
+<form method="post">
+  <label>Customer
+    <select name="customer_id" required>
+      {% for c in customers %}
+      <option value="{{ c.customer_id }}">{{ c.customer_id }} — {{ c.name }} ({{ c.village }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Annual rate % <input name="rate_percent" value="6.00" required></label>
+  <button type="submit">Open Account</button>
+</form>
+{% endblock %}

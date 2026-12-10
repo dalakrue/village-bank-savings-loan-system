@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+instance/
+*.db
+*.sqlite3
+
+# Secrets - never commit these
+.env
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Compiled COBOL (build outputs, not source)
+*.exe
+*.dll
+*.so
+*.o

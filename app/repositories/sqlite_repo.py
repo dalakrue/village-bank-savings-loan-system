@@ -1,0 +1,195 @@
+"""SQLite repository (local / dev).
+
+Implements app.repositories.base.Repository with Python's built-in
+sqlite3. The database file is created from db/schema.sql on first
+use (init_db). No server, no password, no extra install.
+"""
+
+import sqlite3
+from decimal import Decimal
+from pathlib import Path
+
+from app.models import Customer, Loan, SavingsAccount, Transaction
+from app.repositories.base import Repository
+
+SCHEMA_PATH = Path(__file__).resolve().parent.parent.parent / "db" / "schema.sql"
+
+
+def _dec(value) -> Decimal:
+    if value is None:
+        return Decimal("0.00")
+    return Decimal(str(value)).quantize(Decimal("0.01"))
+
+
+class SqliteRepository(Repository):
+    def __init__(self, db_path: str):
+        self.db_path = db_path
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(db_path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+
+    def init_db(self):
+        self.conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        self.conn.commit()
+
+    def close(self):
+        self.conn.close()
+
+    # --- Customers ---
+    def list_customers(self):
+        rows = self.conn.execute(
+            "SELECT * FROM CUSTOMER ORDER BY customer_id"
+        ).fetchall()
+        return [self._customer(r) for r in rows]
+
+    def get_customer(self, customer_id):
+        row = self.conn.execute(
+            "SELECT * FROM CUSTOMER WHERE customer_id = ?", (customer_id,)
+        ).fetchone()
+        return self._customer(row) if row else None
+
+    def save_customer(self, customer: Customer) -> Customer:
+        cur = self.conn.execute(
+            "INSERT INTO CUSTOMER (name, village, phone, id_card)"
+            " VALUES (?, ?, ?, ?)",
+            (customer.name, customer.village, customer.phone, customer.id_card),
+        )
+        self.conn.commit()
+        customer.customer_id = cur.lastrowid
+        return customer
+
+    # --- Savings accounts ---
+    def list_accounts(self):
+        rows = self.conn.execute(
+            "SELECT * FROM SAVINGS_ACCOUNT ORDER BY account_no"
+        ).fetchall()
+        return [self._account(r) for r in rows]
+
+    def get_account(self, account_no):
+        row = self.conn.execute(
+            "SELECT * FROM SAVINGS_ACCOUNT WHERE account_no = ?", (account_no,)
+        ).fetchone()
+        return self._account(row) if row else None
+
+    def save_account(self, account: SavingsAccount) -> SavingsAccount:
+        existing = self.get_account(account.account_no)
+        if existing is None:
+            self.conn.execute(
+                "INSERT INTO SAVINGS_ACCOUNT"
+                " (account_no, customer_id, balance, rate_percent, status)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (account.account_no, account.customer_id, str(account.balance),
+                 str(account.rate_percent), account.status),
+            )
+        else:
+            self.conn.execute(
+                "UPDATE SAVINGS_ACCOUNT SET balance = ?, rate_percent = ?,"
+                " status = ? WHERE account_no = ?",
+                (str(account.balance), str(account.rate_percent),
+                 account.status, account.account_no),
+            )
+        self.conn.commit()
+        return account
+
+    def next_account_no(self) -> str:
+        row = self.conn.execute(
+            "SELECT MAX(account_no) AS m FROM SAVINGS_ACCOUNT"
+        ).fetchone()
+        last = row["m"] if row and row["m"] else "SV-0000"
+        number = int(last.split("-")[1]) + 1
+        return f"SV-{number:04d}"
+
+    # --- Loans ---
+    def list_loans(self):
+        rows = self.conn.execute(
+            "SELECT * FROM LOAN ORDER BY loan_id"
+        ).fetchall()
+        return [self._loan(r) for r in rows]
+
+    def get_loan(self, loan_id):
+        row = self.conn.execute(
+            "SELECT * FROM LOAN WHERE loan_id = ?", (loan_id,)
+        ).fetchone()
+        return self._loan(row) if row else None
+
+    def save_loan(self, loan: Loan) -> Loan:
+        if loan.loan_id is None:
+            cur = self.conn.execute(
+                "INSERT INTO LOAN (customer_id, account_no, principal,"
+                " rate_percent, months, monthly_payment, status)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (loan.customer_id, loan.account_no, str(loan.principal),
+                 str(loan.rate_percent), loan.months,
+                 str(loan.monthly_payment), loan.status),
+            )
+            self.conn.commit()
+            loan.loan_id = cur.lastrowid
+        else:
+            self.conn.execute(
+                "UPDATE LOAN SET status = ? WHERE loan_id = ?",
+                (loan.status, loan.loan_id),
+            )
+            self.conn.commit()
+        return loan
+
+    # --- Transactions ---
+    def add_transaction(self, txn: Transaction) -> Transaction:
+        cur = self.conn.execute(
+            'INSERT INTO "TRANSACTION"'
+            " (account_no, loan_id, txn_type, amount, balance_after, note)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (txn.account_no, txn.loan_id, txn.txn_type, str(txn.amount),
+             str(txn.balance_after), txn.note),
+        )
+        self.conn.commit()
+        txn.txn_id = cur.lastrowid
+        return txn
+
+    def list_transactions(self, account_no, limit=50):
+        rows = self.conn.execute(
+            'SELECT * FROM "TRANSACTION" WHERE account_no = ?'
+            " ORDER BY txn_id DESC LIMIT ?",
+            (account_no, limit),
+        ).fetchall()
+        return [self._transaction(r) for r in rows]
+
+    def total_repaid(self, loan_id):
+        row = self.conn.execute(
+            'SELECT COALESCE(SUM(amount), 0) AS total FROM "TRANSACTION"'
+            " WHERE loan_id = ? AND txn_type = 'LOAN_REPAY'",
+            (loan_id,),
+        ).fetchone()
+        return _dec(row["total"])
+
+    # --- Row mapping ---
+    @staticmethod
+    def _customer(r) -> Customer:
+        return Customer(customer_id=r["customer_id"], name=r["name"],
+                        village=r["village"], phone=r["phone"] or "",
+                        id_card=r["id_card"] or "",
+                        created_at=r["created_at"])
+
+    @staticmethod
+    def _account(r) -> SavingsAccount:
+        return SavingsAccount(account_no=r["account_no"],
+                              customer_id=r["customer_id"],
+                              balance=_dec(r["balance"]),
+                              rate_percent=_dec(r["rate_percent"]),
+                              opened_at=r["opened_at"], status=r["status"])
+
+    @staticmethod
+    def _loan(r) -> Loan:
+        return Loan(loan_id=r["loan_id"], customer_id=r["customer_id"],
+                    account_no=r["account_no"], principal=_dec(r["principal"]),
+                    rate_percent=_dec(r["rate_percent"]), months=r["months"],
+                    monthly_payment=_dec(r["monthly_payment"]),
+                    start_date=r["start_date"], status=r["status"])
+
+    @staticmethod
+    def _transaction(r) -> Transaction:
+        return Transaction(txn_id=r["txn_id"], account_no=r["account_no"],
+                           loan_id=r["loan_id"], txn_type=r["txn_type"],
+                           amount=_dec(r["amount"]),
+                           balance_after=_dec(r["balance_after"]),
+                           txn_at=r["txn_at"], note=r["note"] or "")

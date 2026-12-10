@@ -1,0 +1,13 @@
+/* Village Bank staff screens - simple, readable, no framework. */
+body { font-family: Arial, Helvetica, sans-serif; margin: 2em auto; max-width: 900px; padding: 0 1em; color: #222; }
+header h1 { font-size: 1.4em; margin-bottom: 0.2em; }
+nav { margin-bottom: 1em; }
+nav a { margin-right: 0.3em; }
+table { border-collapse: collapse; margin: 0.5em 0 1.5em; width: 100%; }
+th, td { border: 1px solid #999; padding: 0.4em 0.6em; text-align: left; }
+th { background: #eee; }
+form { margin: 0.5em 0 1.5em; }
+label { display: block; margin: 0.5em 0; }
+input, select, button { padding: 0.4em; font-size: 1em; }
+button { cursor: pointer; }
+.flash { background: #fff3cd; border: 1px solid #d9a400; padding: 0.6em 1em; list-style: none; }
