@@ -104,6 +104,15 @@ class IbmiOdbcRepository(Repository):
         customer.customer_id = int(cur.fetchone()[0])
         return customer
 
+    def update_customer(self, customer: Customer) -> Customer:
+        self.conn.execute(
+            "UPDATE THET1.CUSTOMER SET NAME = ?, VILLAGE = ?,"
+            " PHONE = ?, ID_CARD = ? WHERE CUSTOMER_ID = ?",
+            (customer.name, customer.village, customer.phone,
+             customer.id_card, customer.customer_id),
+        )
+        return customer
+
     # --- Savings accounts ---
     def list_accounts(self):
         rows = self._all(
@@ -206,6 +215,32 @@ class IbmiOdbcRepository(Repository):
             " FETCH FIRST ? ROWS ONLY",
             (account_no, limit),
         )
+        return [self._transaction(r) for r in rows]
+
+    def list_all_transactions(self, limit=100, txn_type=None,
+                              account_no=None, date_from=None,
+                              date_to=None):
+        # DB2: TXN_AT is a TIMESTAMP; DATE() takes its date part.
+        sql = ("SELECT TXN_ID, ACCOUNT_NO, LOAN_ID, TXN_TYPE, AMOUNT,"
+               " BALANCE_AFTER, TXN_AT, NOTE FROM THET1.TRANSACT"
+               " WHERE 1 = 1")
+        params = []
+        if txn_type:
+            sql += " AND TXN_TYPE = ?"
+            params.append(txn_type)
+        if account_no:
+            sql += " AND ACCOUNT_NO = ?"
+            params.append(account_no)
+        if date_from:
+            sql += " AND DATE(TXN_AT) >= DATE(?)"
+            params.append(date_from)
+        if date_to:
+            sql += " AND DATE(TXN_AT) <= DATE(?)"
+            params.append(date_to)
+        sql += (" ORDER BY TXN_ID DESC"
+                " FETCH FIRST ? ROWS ONLY")
+        params.append(int(limit))
+        rows = self._all(sql, tuple(params))
         return [self._transaction(r) for r in rows]
 
     def total_repaid(self, loan_id):

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "components/macros.html" as ui %}
+{% block title %}Reports — {{ summary.label }}{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block content %}
+<div class="print-header">
+  <h2>Myanmar Village Bank — Savings &amp; Loan System</h2>
+  <p>Monthly Report — {{ summary.label }}</p>
+</div>
+<div class="card">
+  <div class="page-head">
+    <div><h2>Monthly Report — {{ summary.label }}</h2><p>All numbers are computed from the real bank data.</p></div>
+    <div class="actions no-print">
+      <button class="btn btn-gold" onclick="window.print()">🖨 Print Report</button>
+    </div>
+  </div>
+  <form method="get" action="{{ url_for('reports.report_index') }}" class="inline-form no-print">
+    <label>Year <input type="number" name="year" value="{{ year }}" min="2020" max="2100" required></label>
+    <label>Month <input type="number" name="month" value="{{ month }}" min="1" max="12" required></label>
+    <button type="submit" class="btn">Show Month</button>
+  </form>
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-label">Transactions</div><div class="stat-value">{{ summary.transaction_count }}</div><div class="stat-sub">in {{ summary.label }}</div></div>
+    <div class="stat-card gold"><div class="stat-label">New Loans</div><div class="stat-value money">{{ summary.new_loans_total | kyat }}</div><div class="stat-sub">{{ summary.new_loans|length }} new loan{{ 's' if summary.new_loans|length != 1 else '' }}</div></div>
+    <div class="stat-card"><div class="stat-label">Interest Earned</div><div class="stat-value money">{{ summary.interest_earned | kyat }}</div><div class="stat-sub">in {{ summary.label }}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Savings Balance</div><div class="stat-value money">{{ summary.total_balance | kyat }}</div><div class="stat-sub">all accounts, now</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Totals by Transaction Type — {{ summary.label }}</h3>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Type</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      {% for txn_type, total in summary.by_type.items() %}
+      <tr><td>{{ ui.txn_badge(txn_type) }}</td><td class="num money">{{ total | kyat }}</td></tr>
+      {% else %}
+      <tr><td colspan="2" class="empty-row">No transactions in this month.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Transactions — {{ summary.label }}</h3>
+  {% set transactions = summary.transactions %}
+  {% set show_account = true %}
+  {% include "components/txn_table.html" %}
+</div>
+
+<div class="card">
+  <h3>Loan Overview — All Loans</h3>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Loan</th><th>Customer</th><th class="num">Principal</th><th class="num">Repaid</th><th class="num">Remaining</th><th>Due Date</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for row in overview %}
+      <tr>
+        <td><a href="{{ url_for('loans.loan_detail', loan_id=row.loan.loan_id) }}">Loan {{ row.loan.loan_id }}</a></td>
+        <td>{{ row.customer.name if row.customer else '—' }}</td>
+        <td class="num money">{{ row.loan.principal | kyat }}</td>
+        <td class="num money">{{ row.repaid | kyat }}</td>
+        <td class="num money">{{ row.remaining | kyat }}</td>
+        <td>{{ row.due_date or '—' }}</td>
+        <td>{{ ui.badge('OVERDUE' if row.is_overdue else row.loan.status) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty-row">No loans yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

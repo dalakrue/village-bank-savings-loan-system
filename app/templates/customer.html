@@ -1,25 +1,68 @@
 {% extends "base.html" %}
+{% import "components/macros.html" as ui %}
+{% block title %}{{ customer.name }}{% endblock %}
+{% block page_title %}Customer — {{ customer.name }}{% endblock %}
 {% block content %}
-<h2>Customer {{ customer.customer_id }} — {{ customer.name }}</h2>
-<p>Village: {{ customer.village }} — Phone: {{ customer.phone }} — ID Card: {{ customer.id_card }}</p>
+<div class="card">
+  <div class="page-head">
+    <div>
+      <h2>{{ customer.name }}</h2>
+      <p>Customer #{{ customer.customer_id }} · {{ customer.village }}</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-outline" href="{{ url_for('customers.edit_customer', customer_id=customer.customer_id) }}">Edit Customer</a>
+      <a class="btn" href="{{ url_for('accounts.new_account') }}">+ Open Account</a>
+    </div>
+  </div>
+  <dl class="detail-list">
+    <div><dt>Village</dt><dd>{{ customer.village }}</dd></div>
+    <div><dt>Phone</dt><dd>{{ customer.phone or '—' }}</dd></div>
+    <div><dt>ID Card</dt><dd>{{ customer.id_card or '—' }}</dd></div>
+    <div><dt>Joined</dt><dd>{{ customer.created_at or '—' }}</dd></div>
+  </dl>
+</div>
 
-<h3>Savings Accounts</h3>
-<table>
-  <tr><th>Account</th><th>Balance (MMK)</th><th>Rate %</th><th>Status</th></tr>
-  {% for a in accounts %}
-  <tr><td><a href="{{ url_for('accounts.account_detail', account_no=a.account_no) }}">{{ a.account_no }}</a></td><td>{{ a.balance }}</td><td>{{ a.rate_percent }}</td><td>{{ a.status }}</td></tr>
-  {% else %}
-  <tr><td colspan="4">No savings account yet. <a href="{{ url_for('accounts.new_account') }}">Open one</a>.</td></tr>
-  {% endfor %}
-</table>
+<div class="card">
+  <h3>Savings Accounts</h3>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Account</th><th class="num">Balance</th><th>Rate</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for a in accounts %}
+      <tr>
+        <td><a href="{{ url_for('accounts.account_detail', account_no=a.account_no) }}">{{ a.account_no }}</a></td>
+        <td class="num money">{{ a.balance | kyat }}</td>
+        <td>{{ a.rate_percent }}%</td>
+        <td>{{ ui.badge(a.status) }}</td>
+        <td><a class="btn btn-outline btn-small" href="{{ url_for('accounts.account_detail', account_no=a.account_no) }}">Open</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty-row">No savings account yet. <a href="{{ url_for('accounts.new_account') }}">Open one</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
 
-<h3>Loans</h3>
-<table>
-  <tr><th>Loan</th><th>Account</th><th>Principal (MMK)</th><th>Monthly Payment (MMK)</th><th>Status</th></tr>
-  {% for l in loans %}
-  <tr><td><a href="{{ url_for('loans.loan_detail', loan_id=l.loan_id) }}">{{ l.loan_id }}</a></td><td>{{ l.account_no }}</td><td>{{ l.principal }}</td><td>{{ l.monthly_payment }}</td><td>{{ l.status }}</td></tr>
-  {% else %}
-  <tr><td colspan="5">No loans yet.</td></tr>
-  {% endfor %}
-</table>
+<div class="card">
+  <h3>Loans</h3>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Loan</th><th>Account</th><th class="num">Principal</th><th class="num">Monthly Payment</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for l in loans %}
+      <tr>
+        <td><a href="{{ url_for('loans.loan_detail', loan_id=l.loan_id) }}">Loan {{ l.loan_id }}</a></td>
+        <td>{{ l.account_no }}</td>
+        <td class="num money">{{ l.principal | kyat }}</td>
+        <td class="num money">{{ l.monthly_payment | kyat }}</td>
+        <td>{{ ui.badge(l.status) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty-row">No loans yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
 {% endblock %}

@@ -90,3 +90,64 @@ is listed at the bottom.
   flow. Fine for one staff member at a time (the capstone
   demo); not a production bank. The IBM i path has the same
   per-statement behaviour. See `docs/architecture.md`.
+
+---
+
+# Validation — Phase 3 (December 10, 2026)
+
+Honest results only. Every number below was actually run in
+this VM. The UI was checked by rendering every page and by
+the live gunicorn smoke test — no screenshots were taken.
+
+## Environment
+
+- Python 3.12.3, Flask 3.1.0, gunicorn 22.0.0 (fresh `.venv`
+  from `requirements.txt`; the VM had been restarted since
+  Phase 2 and Flask was not installed in the system Python)
+- SQLite (Python built-in), no IBM i access from this VM
+
+## Results
+
+| # | Check | Result |
+|---|---|---|
+| 1 | `python -m py_compile` on all new/changed Python files | PASS |
+| 2 | `python -m unittest discover -s tests` — 38 tests | PASS — 38/38 (was 23/23 in Phase 2; +15 new: 8 UI, 7 reports/format) |
+| 3 | New tests: money format, loan due date, dashboard totals, monthly summary, overdue detection, statement (interest preview 7,397.26) | PASS |
+| 4 | New tests: every staff page renders 200 logged in, redirects to login logged out; CSS/JS files served 200 | PASS |
+| 5 | New tests: customer list village filter + edit (blank name rejected); close account blocked with balance, works at 0.00; transactions type filter; loans list OVERDUE badge | PASS |
+| 6 | Old tests updated for the Phase 3 UI only: money now "100,000.00 Ks" (was "100000.00"), heading "Repayment Schedule" (was "Repayment schedule") — no rule or formula changed | PASS |
+| 7 | Live gunicorn smoke test (`gunicorn wsgi:app`, 1 worker, 2 threads, production env, temp SQLite) | PASS — /healthz `{"status":"ok"}`, login 200, dashboard shows total 1,850,000.00 Ks, every page 200 (customers, loans, transactions, reports, account, statement, edit, change-password), search "mya" finds Mya Mya, deposit 50,000 into SV-0002 gives 300,000.00 Ks, over-withdraw blocked, 0 errors in the log |
+| 8 | Secret scan (passwords / tokens / real personal data) | PASS — only the documented demo login `staff` / `staff123` in `.env.example` (marked change-before-use) and test-only passwords in `tests/`; supervisor phone 09-978408227 is a business contact from the GIC HR email; no supervisor email anywhere (none is known) |
+| 9 | IBM i repository new methods (`update_customer`, `list_all_transactions`) | NOT run — no IBM i access from this VM; SQL was written to match the existing ibmi methods and the THET1 DDL, and must be checked on PUB400 |
+
+## Bugs found by this validation — and fixed
+
+1. **Old test expected the old money format.** The Phase 3
+   templates show "100,000.00 Ks", but `test_web.py` still
+   expected "100000.00". Updated the three money assertions
+   (and the "Repayment Schedule" heading) in `test_web.py`
+   to the new UI. No formula or rule changed.
+2. **Transactions filter test checked the whole page.**
+   The WITHDRAW filter shows an empty table, but the filter
+   dropdown itself contains the word DEPOSIT, so
+   `assertNotIn(b"DEPOSIT")` failed. Fixed the test to check
+   the table ("No transactions yet", amount absent).
+
+## NOT validated (honest gaps)
+
+- **RPGLE does not compile here** (same as Phase 2). No IBM i
+  access from this VM. Liam must compile the 4 RPGLE members
+  on PUB400 with `CRTSQLRPGI` into `THET1/QRPGLESRC`.
+- **IBM i DDL was not run** (same as Phase 2).
+- **The new CSS/JS were not seen in a real browser** — pages
+  were rendered and served by Flask/gunicorn and the HTML was
+  checked, but no screenshot was taken in this VM. Liam must
+  open the live Render site after it redeploys and look at the
+  login page and dashboard.
+- **Render redeploy is automatic but was not waited for.**
+  The push triggers it (2–5 minutes); the site is updated
+  only after Render shows "Deploy succeeded | Live".
+- **Old `app/static/style.css` is unused now.** No template
+  references it. It stays in the repo because the snapshot
+  push cannot delete files; it is harmless and can be deleted
+  from GitHub by hand later if wanted.

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Statement {{ statement.account.account_no }}{% endblock %}
+{% block page_title %}Bank Statement{% endblock %}
+{% block content %}
+<div class="print-header">
+  <h2>Myanmar Village Bank — Savings &amp; Loan System</h2>
+  <p>Account Statement</p>
+</div>
+<div class="card">
+  <div class="page-head">
+    <div>
+      <h2>Statement — {{ statement.account.account_no }}</h2>
+      <p>{{ statement.customer.name }} ({{ statement.customer.village }}) · Customer #{{ statement.customer.customer_id }}</p>
+    </div>
+    <div class="actions no-print">
+      <button class="btn btn-gold" onclick="window.print()">🖨 Print</button>
+      <a class="btn btn-outline" href="{{ url_for('accounts.account_detail', account_no=statement.account.account_no) }}">Back to Account</a>
+    </div>
+  </div>
+  <dl class="detail-list">
+    <div><dt>Opening Balance</dt><dd class="money">{{ statement.opening_balance | kyat }}</dd></div>
+    <div><dt>Closing Balance</dt><dd class="money">{{ statement.closing_balance | kyat }}</dd></div>
+    <div><dt>Annual Rate</dt><dd>{{ statement.account.rate_percent }}%</dd></div>
+    <div><dt>Transactions</dt><dd>{{ statement.transaction_count }}</dd></div>
+  </dl>
+  <h3>Transactions</h3>
+  {% set transactions = statement.transactions %}
+  {% include "components/txn_table.html" %}
+  <p class="text-muted">Interest preview for the next 90 days: {{ statement.interest_preview_90d | kyat }} (COBOL SAVINT formula, {{ statement.account.rate_percent }}% on the closing balance).</p>
+</div>
+{% endblock %}

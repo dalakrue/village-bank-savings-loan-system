@@ -1,0 +1,21 @@
+/* Village Bank — login page only (Phase 3).
+   Centred card on a deep-green background, bank mark on top,
+   the demo login shown as a small professional note. */
+
+.login-page { background: var(--green-900); min-height: 100vh; }
+.login-wrap {
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 24px 16px;
+}
+.login-card {
+  background: #fff; border-radius: 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  padding: 32px 32px 24px; width: 100%; max-width: 420px;
+}
+.login-mark { width: 64px; height: 64px; margin: 0 auto 14px; background: var(--gold-500); border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+.login-mark svg { width: 40px; height: 40px; }
+.login-card h1 { text-align: center; font-size: 1.25rem; color: var(--green-900); margin: 0 0 4px; }
+.login-card .login-sub { text-align: center; color: var(--muted); margin: 0 0 20px; font-size: 0.92rem; }
+.login-card h2 { font-size: 1.1rem; margin: 0 0 16px; color: var(--green-900); }
+.login-card .btn { width: 100%; padding: 12px; font-size: 1.05rem; }
+.demo-note { background: var(--gold-100); border: 1px solid #e3cf7a; border-radius: 8px; padding: 10px 12px; font-size: 0.88rem; margin-top: 18px; }
+.login-foot { color: #cfe3d8; font-size: 0.85rem; margin-top: 18px; text-align: center; }

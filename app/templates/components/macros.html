@@ -1,0 +1,22 @@
+{# Village Bank — shared template macros (Phase 3).
+   One place for badges and status labels, so every screen
+   shows ACTIVE / PAID / OVERDUE the same way. Usage:
+   {% import "components/macros.html" as ui %}
+   {{ ui.badge("ACTIVE") }} #}
+
+{% macro badge(status) -%}
+  {%- set s = (status or "")|upper -%}
+  {%- if s in ("ACTIVE", "PAID") -%}
+    <span class="badge badge-active">{{ s }}</span>
+  {%- elif s in ("OVERDUE", "DEFAULTED") -%}
+    <span class="badge badge-overdue">{{ s }}</span>
+  {%- elif s == "CLOSED" -%}
+    <span class="badge badge-closed">{{ s }}</span>
+  {%- else -%}
+    <span class="badge badge-info">{{ s }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro txn_badge(txn_type) -%}
+  <span class="badge badge-info">{{ txn_type }}</span>
+{%- endmacro %}

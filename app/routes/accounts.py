@@ -11,7 +11,9 @@ from flask import Blueprint, current_app, flash, redirect, render_template, \
 
 from app.models import Customer
 from app.routes.auth import login_required
+from app.services.report_service import ReportService
 from app.services.savings_service import SavingsService
+from app.services.statement_service import StatementService
 
 accounts_bp = Blueprint("accounts", __name__)
 
@@ -33,15 +35,18 @@ def dashboard():
                  else repo.list_customers())
     accounts = repo.list_accounts()
     loans = repo.list_loans()
-    totals = {
-        "customers": len(customers),
-        "accounts": len(accounts),
-        "total_balance": sum((a.balance for a in accounts), Decimal("0.00")),
-        "active_loans": sum(1 for l in loans if l.status == "ACTIVE"),
-    }
+    # Totals come from ReportService (one place for every report
+    # number on the dashboard) — the search still filters the
+    # customer table below, so "customers" here is the filtered
+    # count and the summary keeps the true bank total.
+    summary = ReportService(repo).dashboard_summary()
+    totals = dict(summary)
+    totals["customers"] = len(customers)
+    customer_names = {c.customer_id: c.name for c in repo.list_customers()}
     return render_template("dashboard.html", customers=customers,
                            accounts=accounts, loans=loans,
-                           query=query, totals=totals)
+                           query=query, totals=totals,
+                           customer_names=customer_names)
 
 
 @accounts_bp.route("/customers/<int:customer_id>")
@@ -99,6 +104,18 @@ def new_account():
                            customers=repo.list_customers())
 
 
+@accounts_bp.route("/accounts/<account_no>/statement")
+@login_required
+def account_statement(account_no):
+    """Printable bank statement for one account."""
+    statement = StatementService(_repo()).account_statement(account_no)
+    if statement is None:
+        flash("Account not found.")
+        return redirect(url_for("accounts.dashboard"))
+    return render_template("accounts/statement.html",
+                           statement=statement)
+
+
 @accounts_bp.route("/accounts/<account_no>", methods=["GET", "POST"])
 @login_required
 def account_detail(account_no):
@@ -120,10 +137,14 @@ def account_detail(account_no):
                 _savings().apply_interest(account_no,
                                           int(request.form["days"]))
                 flash("Interest added.")
+            elif action == "close":
+                _savings().close_account(account_no)
+                flash("Account closed.")
             account = repo.get_account(account_no)
         except ValueError as exc:
             flash(str(exc))
     customer = repo.get_customer(account.customer_id)
+    statement = StatementService(repo).account_statement(account_no)
     return render_template("account.html", account=account,
-                           customer=customer,
+                           customer=customer, statement=statement,
                            transactions=repo.list_transactions(account_no))

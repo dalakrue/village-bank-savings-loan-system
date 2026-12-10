@@ -6,6 +6,7 @@ from flask import Blueprint, current_app, flash, redirect, render_template, \
 from app.routes.auth import login_required
 from app.services.interest import repayment_schedule
 from app.services.loan_service import LoanService
+from app.services.report_service import ReportService
 
 loans_bp = Blueprint("loans", __name__)
 
@@ -16,6 +17,14 @@ def _repo():
 
 def _loans():
     return LoanService(_repo())
+
+
+@loans_bp.route("/loans")
+@login_required
+def loan_list():
+    """Every loan with repaid / remaining / overdue state."""
+    return render_template("loans/list.html",
+                           overview=ReportService(_repo()).loan_overview())
 
 
 @loans_bp.route("/loans/new", methods=["GET", "POST"])

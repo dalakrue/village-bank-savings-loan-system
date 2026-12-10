@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block page_title %}Customers{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="page-head">
+    <div><h2>All Customers</h2><p>{{ customers|length }} customer{{ 's' if customers|length != 1 else '' }} shown</p></div>
+    <a class="btn btn-gold" href="{{ url_for('accounts.new_customer') }}">+ New Customer</a>
+  </div>
+  <form method="get" action="{{ url_for('customers.customer_list') }}" class="inline-form">
+    <label>Search <input name="q" value="{{ query }}" placeholder="Name, village, or phone"></label>
+    <label>Village
+      <select name="village">
+        <option value="">All villages</option>
+        {% for v in villages %}<option value="{{ v }}" {{ 'selected' if village == v else '' }}>{{ v }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn">Filter</button>
+    {% if query or village %}<a class="btn btn-outline" href="{{ url_for('customers.customer_list') }}">Clear</a>{% endif %}
+  </form>
+  <div class="table-wrap">
+  <table class="data" id="customer-table">
+    <thead><tr><th>ID</th><th>Name</th><th>Village</th><th>Phone</th><th>ID Card</th><th>Account</th><th></th></tr></thead>
+    <tbody>
+      {% for c in customers %}
+      <tr>
+        <td>{{ c.customer_id }}</td>
+        <td><a href="{{ url_for('accounts.customer_detail', customer_id=c.customer_id) }}"><strong>{{ c.name }}</strong></a></td>
+        <td>{{ c.village }}</td>
+        <td>{{ c.phone }}</td>
+        <td>{{ c.id_card or '—' }}</td>
+        <td>{% if accounts.get(c.customer_id) %}<a href="{{ url_for('accounts.account_detail', account_no=accounts[c.customer_id].account_no) }}">{{ accounts[c.customer_id].account_no }}</a> · {{ accounts[c.customer_id].balance | kyat }}{% else %}<span class="text-muted">No account</span>{% endif %}</td>
+        <td><a class="btn btn-outline btn-small" href="{{ url_for('customers.edit_customer', customer_id=c.customer_id) }}">Edit</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty-row">No customers found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/search.js') }}"></script>{% endblock %}

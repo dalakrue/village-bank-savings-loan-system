@@ -2,32 +2,69 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Village Bank Savings &amp; Loan System</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Village Bank{% endblock %} — Myanmar Village Bank</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css') }}" media="print">
+  {% block extra_css %}{% endblock %}
 </head>
 <body>
-  <header>
-    <h1>Myanmar Village Bank — Savings &amp; Loan System</h1>
-    {% if session.get('staff') %}
-    <nav>
-      <a href="{{ url_for('accounts.dashboard') }}">Dashboard</a> |
-      <a href="{{ url_for('accounts.new_customer') }}">New Customer</a> |
-      <a href="{{ url_for('accounts.new_account') }}">New Account</a> |
-      <a href="{{ url_for('loans.new_loan') }}">New Loan</a> |
-      <a href="{{ url_for('auth.change_password') }}">Change Password</a> |
-      <a href="{{ url_for('auth.logout') }}">Logout ({{ session['staff'] }})</a>
+{% if session.get('staff') %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#0b3d2e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-6 9 6"/><path d="M4 9v10M20 9v10M8 12v5M12 12v5M16 12v5"/><path d="M2 21h20"/></svg>
+      </span>
+      <span>
+        <span class="brand-name">Myanmar Village Bank</span><br>
+        <span class="brand-sub">Savings &amp; Loan System</span>
+      </span>
+    </div>
+    <nav class="side-nav">
+      <span class="nav-label">Bank</span>
+      <a href="{{ url_for('accounts.dashboard') }}" class="{{ 'active' if request.endpoint == 'accounts.dashboard' else '' }}"><span class="nav-icon">▦</span> Dashboard</a>
+      <a href="{{ url_for('customers.customer_list') }}" class="{{ 'active' if request.endpoint in ('customers.customer_list', 'accounts.customer_detail') else '' }}"><span class="nav-icon">👥</span> Customers</a>
+      <a href="{{ url_for('loans.loan_list') }}" class="{{ 'active' if request.endpoint in ('loans.loan_list', 'loans.loan_detail') else '' }}"><span class="nav-icon">💰</span> Loans</a>
+      <a href="{{ url_for('transactions.transaction_list') }}" class="{{ 'active' if request.endpoint == 'transactions.transaction_list' else '' }}"><span class="nav-icon">📋</span> Transactions</a>
+      <a href="{{ url_for('reports.report_index') }}" class="{{ 'active' if request.endpoint == 'reports.report_index' else '' }}"><span class="nav-icon">📊</span> Reports</a>
+      <span class="nav-label">New</span>
+      <a href="{{ url_for('accounts.new_customer') }}"><span class="nav-icon">＋</span> New Customer</a>
+      <a href="{{ url_for('accounts.new_account') }}"><span class="nav-icon">＋</span> New Account</a>
+      <a href="{{ url_for('loans.new_loan') }}"><span class="nav-icon">＋</span> New Loan</a>
+      <span class="nav-label">Staff</span>
+      <a href="{{ url_for('auth.change_password') }}"><span class="nav-icon">🔑</span> Change Password</a>
+      <a href="{{ url_for('auth.logout') }}"><span class="nav-icon">↩</span> Logout</a>
     </nav>
-    {% endif %}
-  </header>
-  <main>
-    {% with messages = get_flashed_messages() %}
-      {% if messages %}
-      <ul class="flash">
-        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
-      </ul>
-      {% endif %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
+    <div class="side-user">Signed in as<br><strong>{{ session['staff'] }}</strong><br>Staff — GIC Myanmar</div>
+  </aside>
+  <div class="main-col">
+    <div class="topbar">
+      <button class="menu-btn" id="menu-btn" type="button" aria-label="Menu">☰ Menu</button>
+      <h1>{% block page_title %}Village Bank{% endblock %}</h1>
+      <div class="topbar-right">
+        <a class="btn btn-outline btn-small" href="{{ url_for('reports.report_index') }}">Reports</a>
+        <a class="btn btn-gold btn-small" href="{{ url_for('accounts.new_customer') }}">+ New Customer</a>
+      </div>
+    </div>
+    <main class="content">
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        <ul class="flash">
+          {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="app-footer">Myanmar Village Bank — Savings &amp; Loan System · BE Hons CSE Capstone (CSE 5000) · Thet Oo Maung · GIC Myanmar</footer>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block extra_js %}{% endblock %}
+{% else %}
+  {% block login_content %}{% endblock %}
+{% endif %}
 </body>
 </html>

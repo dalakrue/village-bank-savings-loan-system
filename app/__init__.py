@@ -18,7 +18,11 @@ from app.repositories.ibmi_odbc_repo import IbmiOdbcRepository
 from app.repositories.sqlite_repo import SqliteRepository
 from app.routes.accounts import accounts_bp
 from app.routes.auth import auth_bp
+from app.routes.customers import customers_bp
 from app.routes.loans import loans_bp
+from app.routes.reports import reports_bp
+from app.routes.transactions import transactions_bp
+from app.utils.format import format_kyat, format_money
 
 
 def _make_repo(config: Config):
@@ -50,9 +54,17 @@ def create_app(config_class=Config):
     repo.init_db()
     app.extensions["repo"] = repo
 
+    # Money is shown everywhere as "1,500,000.00 Ks" (see
+    # app/utils/format.py). Templates use {{ amount | money }}.
+    app.jinja_env.filters["money"] = format_money
+    app.jinja_env.filters["kyat"] = format_kyat
+
     app.register_blueprint(auth_bp)
     app.register_blueprint(accounts_bp)
+    app.register_blueprint(customers_bp)
     app.register_blueprint(loans_bp)
+    app.register_blueprint(transactions_bp)
+    app.register_blueprint(reports_bp)
 
     @app.route("/healthz")
     def healthz():

@@ -29,6 +29,13 @@ used by COBOL, RPG on IBM i, and a Python Flask web application.
 | Month-by-month repayment schedule | Flask web (Phase 2) |
 | Change staff password | Flask web (Phase 2) |
 | Health check for the host (`/healthz`) | Flask web (Phase 2) |
+| Beautiful bank UI: sidebar, stat cards, badges, money as 1,500,000.00 Ks | Flask web (Phase 3) |
+| Customer list with village filter, edit customer | Flask web (Phase 3) |
+| Close a zero-balance account, printable account statement | Flask web (Phase 3) |
+| Full transaction history with type / account / date filters | Flask web (Phase 3) |
+| Loan list with remaining due and OVERDUE follow-up | Flask web (Phase 3) |
+| Monthly reports (by type, new loans, interest earned), printable | Flask web (Phase 3) |
+| Dashboard chart: deposits vs withdrawals, last 6 months | Flask web (Phase 3) |
 
 ## Architecture (text diagram)
 

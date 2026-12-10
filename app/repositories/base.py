@@ -36,6 +36,11 @@ class Repository:
     def save_customer(self, customer: Customer) -> Customer:
         raise NotImplementedError
 
+    def update_customer(self, customer: Customer) -> Customer:
+        """Update name / village / phone / id_card of an existing
+        customer (customer_id must be set)."""
+        raise NotImplementedError
+
     # --- Savings accounts ---
     def list_accounts(self):
         raise NotImplementedError
@@ -65,6 +70,13 @@ class Repository:
         raise NotImplementedError
 
     def list_transactions(self, account_no, limit=50):
+        raise NotImplementedError
+
+    def list_all_transactions(self, limit=100, txn_type=None,
+                              account_no=None, date_from=None,
+                              date_to=None):
+        """Every transaction, newest first, with optional filters.
+        date_from / date_to are 'YYYY-MM-DD' strings (inclusive)."""
         raise NotImplementedError
 
     def total_repaid(self, loan_id) -> object:

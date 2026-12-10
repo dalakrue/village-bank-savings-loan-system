@@ -68,6 +68,17 @@ class SavingsService:
                 note=f"Interest for {days} days at {account.rate_percent}%"))
         return account
 
+    def close_account(self, account_no) -> SavingsAccount:
+        """Close an account. Only a zero-balance account can be
+        closed — a customer must withdraw everything first, so
+        no money is ever lost by closing."""
+        account = self._get(account_no)
+        if account.balance != Decimal("0.00"):
+            raise ValueError(
+                "Balance must be 0.00 Ks before the account can close.")
+        account.status = "CLOSED"
+        return self.repo.save_account(account)
+
     def _get(self, account_no) -> SavingsAccount:
         account = self.repo.get_account(account_no)
         if account is None:

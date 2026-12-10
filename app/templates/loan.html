@@ -1,30 +1,60 @@
 {% extends "base.html" %}
+{% import "components/macros.html" as ui %}
+{% block title %}Loan {{ loan.loan_id }}{% endblock %}
+{% block page_title %}Loan {{ loan.loan_id }}{% endblock %}
 {% block content %}
-<h2>Loan {{ loan.loan_id }}</h2>
-<p>Customer: {{ customer.name }} ({{ customer.village }}) — Account: {{ loan.account_no }}</p>
-<p>Principal: {{ loan.principal }} MMK — Rate: {{ loan.rate_percent }}% — Months: {{ loan.months }}</p>
-<p>Monthly payment: <strong>{{ loan.monthly_payment }} MMK</strong> — Status: {{ loan.status }}</p>
-<p>Repaid so far: {{ repaid }} MMK — Remaining due: {{ remaining }} MMK</p>
+<div class="card">
+  <div class="page-head">
+    <div>
+      <h2>Loan {{ loan.loan_id }} — {{ customer.name }}</h2>
+      <p>{{ customer.village }} · Account {{ loan.account_no }} · Started {{ loan.start_date }}</p>
+    </div>
+    <div>{{ ui.badge(loan.status) }}</div>
+  </div>
+  <dl class="detail-list">
+    <div><dt>Principal</dt><dd class="money">{{ loan.principal | kyat }}</dd></div>
+    <div><dt>Annual Rate</dt><dd>{{ loan.rate_percent }}%</dd></div>
+    <div><dt>Months</dt><dd>{{ loan.months }}</dd></div>
+    <div><dt>Monthly Payment</dt><dd class="money">{{ loan.monthly_payment | kyat }}</dd></div>
+    <div><dt>Repaid So Far</dt><dd class="money">{{ repaid | kyat }}</dd></div>
+    <div><dt>Remaining Due</dt><dd class="money">{{ remaining | kyat }}</dd></div>
+  </dl>
+  {% set paid_months = (repaid / loan.monthly_payment)|int if loan.monthly_payment else 0 %}
+  <p>Repayment progress: {{ paid_months }} of {{ loan.months }} monthly payments</p>
+  <div class="progress"><span style="width: {{ (100 * paid_months / loan.months)|int if loan.months else 0 }}%"></span></div>
+</div>
 
-<h3>Repayment schedule</h3>
-<table>
-  <tr><th>Month</th><th>Payment (MMK)</th><th>Interest (MMK)</th><th>Principal (MMK)</th><th>Remaining (MMK)</th></tr>
-  {% for s in schedule %}
-  <tr><td>{{ s.month }}</td><td>{{ s.payment }}</td><td>{{ s.interest }}</td><td>{{ s.principal_part }}</td><td>{{ s.remaining }}</td></tr>
-  {% endfor %}
-</table>
+<div class="card">
+  <h3>Record a Repayment</h3>
+  <form method="post" class="stacked" style="max-width: 420px;">
+    <label>Amount (Ks) <input name="amount" type="number" step="0.01" min="0.01" required placeholder="{{ loan.monthly_payment }}"></label>
+    <button type="submit" class="btn btn-gold">Record Repayment</button>
+  </form>
+  <p class="text-muted">The money comes out of account {{ loan.account_no }}. When the total repaid reaches principal + interest, the loan is marked PAID automatically.</p>
+</div>
 
-<h3>Record a repayment</h3>
-<form method="post">
-  <label>Amount (MMK) <input name="amount" type="number" step="0.01" min="0.01" required></label>
-  <button type="submit">Record Repayment</button>
-</form>
+<div class="card">
+  <h3>Repayment Schedule</h3>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Month</th><th class="num">Payment</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Remaining</th></tr></thead>
+    <tbody>
+      {% for s in schedule %}
+      <tr>
+        <td>{{ s.month }}</td>
+        <td class="num money">{{ s.payment | kyat }}</td>
+        <td class="num money">{{ s.interest | kyat }}</td>
+        <td class="num money">{{ s.principal_part | kyat }}</td>
+        <td class="num money">{{ s.remaining | kyat }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
 
-<h3>Account history</h3>
-<table>
-  <tr><th>Date</th><th>Type</th><th>Amount (MMK)</th><th>Balance After (MMK)</th><th>Note</th></tr>
-  {% for t in transactions %}
-  <tr><td>{{ t.txn_at }}</td><td>{{ t.txn_type }}</td><td>{{ t.amount }}</td><td>{{ t.balance_after }}</td><td>{{ t.note }}</td></tr>
-  {% endfor %}
-</table>
+<div class="card">
+  <h3>Account History</h3>
+  {% include "components/txn_table.html" %}
+</div>
 {% endblock %}

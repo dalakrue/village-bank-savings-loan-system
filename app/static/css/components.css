@@ -1,0 +1,55 @@
+/* Village Bank — shared components (Phase 3).
+   Badges, tables, forms and detail rows. Every template uses
+   these classes; no template invents its own table or badge. */
+
+.badge {
+  display: inline-block; padding: 3px 10px; border-radius: 999px;
+  font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em;
+}
+.badge-active, .badge-paid { background: var(--green-100); color: var(--green-700); }
+.badge-closed { background: #e8e8e8; color: #555; }
+.badge-overdue, .badge-defaulted { background: var(--red-100); color: var(--red-700); }
+.badge-info { background: var(--gold-100); color: var(--amber-700); }
+
+.money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.money-neg { color: var(--red-700); }
+.text-muted { color: var(--muted); }
+.text-right { text-align: right; }
+
+table.data { width: 100%; border-collapse: collapse; margin: 0; font-size: 0.95rem; }
+table.data th, table.data td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+table.data th { background: var(--green-100); color: var(--green-900); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+table.data tr:hover td { background: #f7faf8; }
+table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+.empty-row { color: var(--muted); text-align: center; padding: 18px !important; }
+
+form.stacked label { display: block; margin-bottom: 14px; font-weight: 600; font-size: 0.92rem; }
+form.stacked label small { display: block; font-weight: 400; color: var(--muted); }
+form.stacked input, form.stacked select {
+  display: block; width: 100%; margin-top: 5px; padding: 10px 12px;
+  border: 1px solid #b9c8bf; border-radius: 8px; font-size: 1rem;
+  background: #fff; color: var(--ink);
+}
+form.stacked input:focus, form.stacked select:focus {
+  outline: 2px solid var(--green-600); border-color: var(--green-600);
+}
+.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.form-row label { margin-bottom: 0; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+.inline-form label { font-weight: 600; font-size: 0.9rem; }
+.inline-form input, .inline-form select { padding: 8px 10px; border: 1px solid #b9c8bf; border-radius: 8px; font-size: 0.95rem; }
+.search-box { display: flex; gap: 8px; margin-bottom: 14px; }
+.search-box input { flex: 1; padding: 10px 12px; border: 1px solid #b9c8bf; border-radius: 8px; font-size: 1rem; }
+
+.detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin: 0; }
+.detail-list dt { color: var(--muted); font-size: 0.85rem; }
+.detail-list dd { margin: 0 0 10px; font-weight: 600; }
+.progress { height: 10px; background: #e6efe9; border-radius: 999px; overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--green-600); }
+.progress-overdue > span { background: var(--red-700); }
+
+@media (max-width: 860px) {
+  .form-row, .detail-list { grid-template-columns: 1fr; }
+  table.data th, table.data td { padding: 8px; }
+}

@@ -1,35 +1,72 @@
 {% extends "base.html" %}
+{% import "components/macros.html" as ui %}
+{% block title %}Account {{ account.account_no }}{% endblock %}
+{% block page_title %}Account {{ account.account_no }}{% endblock %}
 {% block content %}
-<h2>Account {{ account.account_no }}</h2>
-<p>Customer: {{ customer.name }} ({{ customer.village }})</p>
-<p>Balance: <strong>{{ account.balance }} MMK</strong> — Rate: {{ account.rate_percent }}% — Status: {{ account.status }}</p>
+<div class="card">
+  <div class="page-head">
+    <div>
+      <h2>Account {{ account.account_no }}</h2>
+      <p>{{ customer.name }} ({{ customer.village }}) · Customer #{{ customer.customer_id }}</p>
+    </div>
+    <div class="actions">
+      <a class="btn btn-outline" href="{{ url_for('accounts.account_statement', account_no=account.account_no) }}">🖨 Print Statement</a>
+      <a class="btn btn-outline" href="{{ url_for('accounts.customer_detail', customer_id=customer.customer_id) }}">Customer</a>
+    </div>
+  </div>
+  <dl class="detail-list">
+    <div><dt>Balance</dt><dd class="money">{{ account.balance | kyat }}</dd></div>
+    <div><dt>Annual Rate</dt><dd>{{ account.rate_percent }}%</dd></div>
+    <div><dt>Status</dt><dd>{{ ui.badge(account.status) }}</dd></div>
+    <div><dt>Opened</dt><dd>{{ account.opened_at or '—' }}</dd></div>
+    <div><dt>Interest in 90 days (preview)</dt><dd class="money">{{ statement.interest_preview_90d | kyat }}</dd></div>
+    <div><dt>Transactions shown</dt><dd>{{ statement.transaction_count }}</dd></div>
+  </dl>
+</div>
 
-<h3>Deposit</h3>
-<form method="post">
-  <input type="hidden" name="action" value="deposit">
-  <label>Amount (MMK) <input name="amount" type="number" step="0.01" min="0.01" required></label>
-  <button type="submit">Deposit</button>
-</form>
+<div class="grid grid-3">
+  <div class="card">
+    <h3>Deposit</h3>
+    <form method="post" class="stacked">
+      <input type="hidden" name="action" value="deposit">
+      <label>Amount (Ks) <input name="amount" type="number" step="0.01" min="0.01" required placeholder="50000"></label>
+      <button type="submit" class="btn">Deposit</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Withdraw</h3>
+    <form method="post" class="stacked" data-confirm="Withdraw this amount?">
+      <input type="hidden" name="action" value="withdraw">
+      <label>Amount (Ks) <input name="amount" type="number" step="0.01" min="0.01" required placeholder="20000"></label>
+      <button type="submit" class="btn btn-outline">Withdraw</button>
+    </form>
+    <p class="text-muted">Blocked automatically if the amount is more than the balance.</p>
+  </div>
+  <div class="card">
+    <h3>Add Savings Interest</h3>
+    <form method="post" class="stacked">
+      <input type="hidden" name="action" value="interest">
+      <label>Days <input id="interest-days" name="days" type="number" min="0" value="90" required></label>
+      <p id="interest-preview" data-balance="{{ account.balance }}" data-rate="{{ account.rate_percent }}"></p>
+      <button type="submit" class="btn btn-gold">Add Interest</button>
+    </form>
+  </div>
+</div>
 
-<h3>Withdraw</h3>
-<form method="post">
-  <input type="hidden" name="action" value="withdraw">
-  <label>Amount (MMK) <input name="amount" type="number" step="0.01" min="0.01" required></label>
-  <button type="submit">Withdraw</button>
-</form>
+{% if account.status == 'ACTIVE' %}
+<div class="card">
+  <h3>Close Account</h3>
+  <p class="text-muted">Only a zero-balance account can be closed. Withdraw everything first.</p>
+  <form method="post" data-confirm="Close account {{ account.account_no }}? This cannot be undone.">
+    <input type="hidden" name="action" value="close">
+    <button type="submit" class="btn btn-danger">Close Account</button>
+  </form>
+</div>
+{% endif %}
 
-<h3>Add savings interest</h3>
-<form method="post">
-  <input type="hidden" name="action" value="interest">
-  <label>Days <input name="days" type="number" min="0" required></label>
-  <button type="submit">Add Interest</button>
-</form>
-
-<h3>History</h3>
-<table>
-  <tr><th>Date</th><th>Type</th><th>Amount (MMK)</th><th>Balance After (MMK)</th><th>Note</th></tr>
-  {% for t in transactions %}
-  <tr><td>{{ t.txn_at }}</td><td>{{ t.txn_type }}</td><td>{{ t.amount }}</td><td>{{ t.balance_after }}</td><td>{{ t.note }}</td></tr>
-  {% endfor %}
-</table>
+<div class="card">
+  <h3>History</h3>
+  {% include "components/txn_table.html" %}
+</div>
 {% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/forms.js') }}"></script>{% endblock %}

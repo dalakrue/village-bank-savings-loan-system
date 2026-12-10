@@ -1,15 +1,25 @@
 {% extends "base.html" %}
+{% block title %}New Savings Account{% endblock %}
+{% block page_title %}New Savings Account{% endblock %}
 {% block content %}
-<h2>New Savings Account</h2>
-<form method="post">
-  <label>Customer
-    <select name="customer_id" required>
-      {% for c in customers %}
-      <option value="{{ c.customer_id }}">{{ c.customer_id }} — {{ c.name }} ({{ c.village }})</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label>Annual rate % <input name="rate_percent" value="6.00" required></label>
-  <button type="submit">Open Account</button>
-</form>
+<div class="card" style="max-width: 640px;">
+  <h2>New Savings Account</h2>
+  <p class="text-muted">The account opens with a balance of 0.00 Ks. Deposit money on the account page afterwards.</p>
+  <form method="post" class="stacked">
+    <label>Customer
+      <select name="customer_id" required>
+        {% for c in customers %}
+        <option value="{{ c.customer_id }}">{{ c.customer_id }} — {{ c.name }} ({{ c.village }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Annual rate % <input name="rate_percent" value="6.00" required>
+      <small>Standard savings rate is 6.00% per year.</small>
+    </label>
+    <div class="actions">
+      <button type="submit" class="btn btn-gold">Open Account</button>
+      <a class="btn btn-outline" href="{{ url_for('accounts.dashboard') }}">Cancel</a>
+    </div>
+  </form>
+</div>
 {% endblock %}

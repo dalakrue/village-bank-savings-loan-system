@@ -1,0 +1,33 @@
+{# Village Bank — transaction table partial (Phase 3).
+   Used by the account page, the loan page, the statement and
+   the transactions list, so the history always looks the same.
+   Expects: transactions, and optional show_account (bool). #}
+{% import "components/macros.html" as ui %}
+<div class="table-wrap">
+<table class="data">
+  <thead>
+    <tr>
+      <th>Date</th>
+      {% if show_account %}<th>Account</th>{% endif %}
+      <th>Type</th>
+      <th class="num">Amount</th>
+      <th class="num">Balance After</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for t in transactions %}
+    <tr>
+      <td>{{ t.txn_at }}</td>
+      {% if show_account %}<td><a href="{{ url_for('accounts.account_detail', account_no=t.account_no) }}">{{ t.account_no }}</a></td>{% endif %}
+      <td>{{ ui.txn_badge(t.txn_type) }}</td>
+      <td class="num money">{{ t.amount | kyat }}</td>
+      <td class="num money">{{ t.balance_after | kyat }}</td>
+      <td>{{ t.note }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty-row">No transactions yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>

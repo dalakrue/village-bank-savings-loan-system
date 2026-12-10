@@ -1,0 +1,132 @@
+/* Myanmar Village Bank — design system (Phase 3).
+   One set of colours, spacing and layout for every screen.
+   No external fonts, images or frameworks: everything here is
+   plain CSS, so the site works on Render, on a phone, and
+   offline. Page-specific rules live in login.css /
+   dashboard.css / components.css / print.css — never copied
+   into a template. */
+
+:root {
+  --green-900: #0b3d2e;
+  --green-700: #14694d;
+  --green-600: #1a7f5e;
+  --green-100: #e3f2ea;
+  --gold-500: #c9a227;
+  --gold-100: #faf3d7;
+  --ink: #1d2a24;
+  --muted: #5d6b64;
+  --line: #dce5de;
+  --surface: #ffffff;
+  --bg: #f2f6f3;
+  --red-700: #a12722;
+  --red-100: #fdecea;
+  --amber-700: #8a6100;
+  --amber-100: #fff4cc;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(11, 61, 46, 0.12), 0 4px 14px rgba(11, 61, 46, 0.08);
+  --sidebar-w: 248px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+a { color: var(--green-700); }
+a:hover { color: var(--green-900); }
+
+/* --- App shell: sidebar + top bar + content --- */
+.app-shell { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: var(--sidebar-w);
+  flex: 0 0 var(--sidebar-w);
+  background: var(--green-900);
+  color: #fff;
+  padding: 20px 14px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.brand { display: flex; gap: 12px; align-items: center; padding: 4px 8px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.18); }
+.brand-mark { width: 44px; height: 44px; flex: 0 0 44px; background: var(--gold-500); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.brand-mark svg { width: 28px; height: 28px; }
+.brand-name { font-weight: 700; font-size: 1.05rem; line-height: 1.25; }
+.brand-sub { font-size: 0.8rem; color: #cfe3d8; }
+
+.side-nav { margin-top: 18px; display: flex; flex-direction: column; gap: 2px; }
+.side-nav .nav-label { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: #9db8ab; padding: 14px 10px 6px; }
+.side-nav a {
+  display: flex; gap: 10px; align-items: center;
+  color: #e8f2ec; text-decoration: none;
+  padding: 9px 10px; border-radius: 8px; font-size: 0.95rem;
+}
+.side-nav a:hover { background: rgba(255, 255, 255, 0.1); }
+.side-nav a.active { background: var(--gold-500); color: var(--green-900); font-weight: 700; }
+.side-nav a .nav-icon { width: 20px; text-align: center; }
+.side-user { margin-top: 22px; padding: 12px 10px; background: rgba(255, 255, 255, 0.08); border-radius: 10px; font-size: 0.85rem; color: #cfe3d8; }
+.side-user strong { color: #fff; }
+
+.main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar {
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  padding: 12px 24px; display: flex; align-items: center; gap: 16px;
+  position: sticky; top: 0; z-index: 10;
+}
+.topbar h1 { font-size: 1.15rem; margin: 0; color: var(--green-900); }
+.topbar .topbar-right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.menu-btn { display: none; background: var(--green-100); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 1rem; cursor: pointer; }
+
+.content { padding: 24px; max-width: 1180px; width: 100%; margin: 0 auto; }
+.page-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
+.page-head h2 { margin: 0; font-size: 1.5rem; color: var(--green-900); }
+.page-head p { margin: 4px 0 0; color: var(--muted); }
+
+/* --- Cards, grids --- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 18px; }
+.card h3 { margin: 0 0 12px; color: var(--green-900); font-size: 1.1rem; }
+.grid { display: grid; gap: 16px; }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* --- Buttons --- */
+.btn {
+  display: inline-block; padding: 9px 16px; border-radius: 8px;
+  border: 1px solid var(--green-700); background: var(--green-700);
+  color: #fff; text-decoration: none; font-size: 0.95rem; cursor: pointer;
+}
+.btn:hover { background: var(--green-900); color: #fff; }
+.btn-gold { background: var(--gold-500); border-color: var(--gold-500); color: var(--green-900); font-weight: 700; }
+.btn-gold:hover { background: #b8921f; color: var(--green-900); }
+.btn-outline { background: var(--surface); color: var(--green-700); }
+.btn-outline:hover { background: var(--green-100); color: var(--green-900); }
+.btn-danger { background: var(--red-700); border-color: var(--red-700); }
+.btn-danger:hover { background: #7e1d19; }
+.btn-small { padding: 6px 10px; font-size: 0.85rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+
+/* --- Flash messages --- */
+.flash { list-style: none; margin: 0 0 16px; padding: 0; }
+.flash li { background: var(--gold-100); border: 1px solid var(--gold-500); border-left: 5px solid var(--gold-500); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
+
+/* --- Footer --- */
+.app-footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 18px; }
+
+/* --- Responsive: sidebar becomes a top bar on phones --- */
+@media (max-width: 860px) {
+  .app-shell { flex-direction: column; }
+  .sidebar { width: 100%; flex: none; height: auto; position: static; padding: 12px 14px; }
+  .sidebar.closed .side-nav, .sidebar.closed .side-user { display: none; }
+  .menu-btn { display: inline-block; }
+  .content { padding: 16px; }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .topbar { padding: 10px 16px; }
+}

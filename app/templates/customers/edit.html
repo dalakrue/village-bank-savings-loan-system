@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ customer.name }}{% endblock %}
+{% block page_title %}Edit Customer{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Edit Customer #{{ customer.customer_id }} — {{ customer.name }}</h2>
+  <p class="text-muted">Fix a spelling mistake or a changed phone number. The customer's accounts and loans stay linked to the same customer number.</p>
+  <form method="post" class="stacked">
+    <div class="form-row">
+      <label>Name <input name="name" value="{{ customer.name }}" required></label>
+      <label>Village <input name="village" value="{{ customer.village }}" required></label>
+    </div>
+    <div class="form-row">
+      <label>Phone <input name="phone" value="{{ customer.phone }}"></label>
+      <label>ID Card <input name="id_card" value="{{ customer.id_card }}"></label>
+    </div>
+    <div class="actions">
+      <button type="submit" class="btn btn-gold">Save Changes</button>
+      <a class="btn btn-outline" href="{{ url_for('accounts.customer_detail', customer_id=customer.customer_id) }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

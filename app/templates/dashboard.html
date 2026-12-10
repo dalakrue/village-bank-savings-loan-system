@@ -1,39 +1,135 @@
 {% extends "base.html" %}
+{% import "components/macros.html" as ui %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">{% endblock %}
 {% block content %}
-<h2>Dashboard</h2>
-<p>{{ totals.customers }} customers — {{ totals.accounts }} savings accounts — total balance <strong>{{ totals.total_balance }} MMK</strong> — {{ totals.active_loans }} active loans</p>
+<div class="stat-grid">
+  <div class="stat-card"><span class="stat-icon">👥</span><div class="stat-label">Customers</div><div class="stat-value">{{ totals.customers }}</div><div class="stat-sub">{{ totals.accounts }} savings accounts</div></div>
+  <div class="stat-card gold"><span class="stat-icon">💰</span><div class="stat-label">Total Savings</div><div class="stat-value money">{{ totals.total_balance | kyat }}</div><div class="stat-sub">Interest earned: {{ totals.interest_earned | kyat }}</div></div>
+  <div class="stat-card"><span class="stat-icon">📄</span><div class="stat-label">Active Loans</div><div class="stat-value">{{ totals.active_loans }}</div><div class="stat-sub">of {{ totals.total_loans }} loans in total</div></div>
+  <div class="stat-card {{ 'red' if totals.overdue_count else '' }}"><span class="stat-icon">⚠️</span><div class="stat-label">Loan Outstanding</div><div class="stat-value money">{{ totals.outstanding | kyat }}</div><div class="stat-sub">{{ totals.overdue_count }} overdue loan{{ 's' if totals.overdue_count != 1 else '' }} — follow up</div></div>
+</div>
 
-<form method="get" action="{{ url_for('accounts.dashboard') }}">
-  <label>Search customer (name, village, or phone)
-    <input name="q" value="{{ query }}" placeholder="e.g. Aung Kyaw">
+<div class="quick-actions">
+  <a class="btn btn-gold" href="{{ url_for('accounts.new_customer') }}">+ New Customer</a>
+  <a class="btn" href="{{ url_for('accounts.new_account') }}">+ New Account</a>
+  <a class="btn" href="{{ url_for('loans.new_loan') }}">+ New Loan</a>
+  <a class="btn btn-outline" href="{{ url_for('transactions.transaction_list') }}">All Transactions</a>
+  <a class="btn btn-outline" href="{{ url_for('reports.report_index') }}">Reports</a>
+</div>
+
+{% if totals.overdue %}
+<div class="card">
+  <h3>⚠️ Overdue Loans — Follow Up</h3>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Loan</th><th>Customer</th><th>Due Date</th><th>Months Overdue</th><th class="num">Remaining Due</th></tr></thead>
+    <tbody>
+      {% for item in totals.overdue %}
+      <tr>
+        <td><a href="{{ url_for('loans.loan_detail', loan_id=item.loan.loan_id) }}">Loan {{ item.loan.loan_id }}</a></td>
+        <td>{{ item.customer.name if item.customer else '—' }}</td>
+        <td>{{ item.due_date }}</td>
+        <td>{{ item.months_overdue }}</td>
+        <td class="num money">{{ item.remaining | kyat }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid grid-2">
+  <div class="card chart-card">
+    <h3>Deposits vs Withdrawals — Last 6 Months</h3>
+    <canvas id="monthly-chart" data-series='{{ totals.monthly_series | tojson }}'></canvas>
+    <div class="chart-legend"><span><span class="swatch swatch-green"></span>Deposits</span><span><span class="swatch swatch-gold"></span>Withdrawals</span></div>
+  </div>
+  <div class="card">
+    <h3>Recent Transactions</h3>
+    {% set transactions = totals.recent_transactions %}
+    {% set show_account = true %}
+    {% include "components/txn_table.html" %}
+    <p><a href="{{ url_for('transactions.transaction_list') }}">See all transactions →</a></p>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Customers</h3>
+  <form method="get" action="{{ url_for('accounts.dashboard') }}" class="search-box">
+    <input name="q" value="{{ query }}" placeholder="Search name, village, or phone…" aria-label="Search customer">
+    <button type="submit" class="btn">Search</button>
+    {% if query %}<a class="btn btn-outline" href="{{ url_for('accounts.dashboard') }}">Show all</a>{% endif %}
+  </form>
+  <label class="text-muted">Filter this list as you type:
+    <input data-live-search="customer-table" placeholder="Type to filter…" style="margin-left: 6px; padding: 8px 10px; border: 1px solid #b9c8bf; border-radius: 8px;">
   </label>
-  <button type="submit">Search</button>
-  {% if query %}<a href="{{ url_for('accounts.dashboard') }}">Show all</a>{% endif %}
-</form>
+  <div class="table-wrap">
+  <table class="data" id="customer-table">
+    <thead><tr><th>ID</th><th>Name</th><th>Village</th><th>Phone</th><th></th></tr></thead>
+    <tbody>
+      {% for c in customers %}
+      <tr>
+        <td>{{ c.customer_id }}</td>
+        <td><a href="{{ url_for('accounts.customer_detail', customer_id=c.customer_id) }}"><strong>{{ c.name }}</strong></a></td>
+        <td>{{ c.village }}</td>
+        <td>{{ c.phone }}</td>
+        <td><a class="btn btn-outline btn-small" href="{{ url_for('accounts.customer_detail', customer_id=c.customer_id) }}">Open</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty-row">No customers found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><a href="{{ url_for('customers.customer_list') }}">See the full customer list →</a></p>
+</div>
 
-<h2>Customers</h2>
-<table>
-  <tr><th>ID</th><th>Name</th><th>Village</th><th>Phone</th></tr>
-  {% for c in customers %}
-  <tr><td>{{ c.customer_id }}</td><td><a href="{{ url_for('accounts.customer_detail', customer_id=c.customer_id) }}">{{ c.name }}</a></td><td>{{ c.village }}</td><td>{{ c.phone }}</td></tr>
-  {% else %}
-  <tr><td colspan="4">No customers found.</td></tr>
-  {% endfor %}
-</table>
-
-<h2>Savings Accounts</h2>
-<table>
-  <tr><th>Account</th><th>Customer ID</th><th>Balance (MMK)</th><th>Rate %</th><th>Status</th></tr>
-  {% for a in accounts %}
-  <tr><td><a href="{{ url_for('accounts.account_detail', account_no=a.account_no) }}">{{ a.account_no }}</a></td><td>{{ a.customer_id }}</td><td>{{ a.balance }}</td><td>{{ a.rate_percent }}</td><td>{{ a.status }}</td></tr>
-  {% endfor %}
-</table>
-
-<h2>Loans</h2>
-<table>
-  <tr><th>Loan</th><th>Customer ID</th><th>Account</th><th>Principal (MMK)</th><th>Monthly Payment (MMK)</th><th>Status</th></tr>
-  {% for l in loans %}
-  <tr><td><a href="{{ url_for('loans.loan_detail', loan_id=l.loan_id) }}">{{ l.loan_id }}</a></td><td>{{ l.customer_id }}</td><td>{{ l.account_no }}</td><td>{{ l.principal }}</td><td>{{ l.monthly_payment }}</td><td>{{ l.status }}</td></tr>
-  {% endfor %}
-</table>
+<div class="grid grid-2">
+  <div class="card">
+    <h3>Savings Accounts</h3>
+    <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Account</th><th>Customer</th><th class="num">Balance</th><th>Rate</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for a in accounts %}
+        <tr>
+          <td><a href="{{ url_for('accounts.account_detail', account_no=a.account_no) }}">{{ a.account_no }}</a></td>
+          <td>{{ customer_names.get(a.customer_id, a.customer_id) }}</td>
+          <td class="num money">{{ a.balance | kyat }}</td>
+          <td>{{ a.rate_percent }}%</td>
+          <td>{{ ui.badge(a.status) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Loans</h3>
+    <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Loan</th><th>Customer</th><th class="num">Principal</th><th class="num">Monthly</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for l in loans %}
+        <tr>
+          <td><a href="{{ url_for('loans.loan_detail', loan_id=l.loan_id) }}">Loan {{ l.loan_id }}</a></td>
+          <td>{{ customer_names.get(l.customer_id, l.customer_id) }}</td>
+          <td class="num money">{{ l.principal | kyat }}</td>
+          <td class="num money">{{ l.monthly_payment | kyat }}</td>
+          <td>{{ ui.badge(l.status) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p><a href="{{ url_for('loans.loan_list') }}">See all loans with remaining due →</a></p>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
 {% endblock %}

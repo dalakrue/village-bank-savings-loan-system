@@ -209,3 +209,27 @@ them is wrong — fix the interface, not both layers.**
   expansions, not the capstone core.
 - No RPG III in the core, no trailing / time-based exits, no
   StockSystem rules — those belong to a different project.
+
+## Phase 3 — UI/UX and full bank functions (Dec 10, 2026)
+
+- Design system in `app/static/css/` (main / components / login /
+  dashboard / print) and `app/static/js/` (main / dashboard / forms /
+  search). No external fonts, images or frameworks — the site works
+  offline and on Render. `app/templates/base.html` is the one layout
+  (sidebar + top bar); every screen extends it. Shared pieces live
+  in `app/templates/components/` (macros, transaction table).
+  The old `app/static/style.css` is no longer used by any template.
+- New blueprints reuse the old services/repositories, nothing was
+  duplicated: `routes/customers.py` (list + edit, via
+  `services/customer_service.py`), `routes/transactions.py`
+  (full history, via `Repository.list_all_transactions`),
+  `routes/reports.py` (monthly report, via
+  `services/report_service.py`), plus a loan list in
+  `routes/loans.py` and a printable statement in
+  `routes/accounts.py` (via `services/statement_service.py`).
+- Money formatting is one helper: `app/utils/format.py`
+  (`format_kyat` → "1,500,000.00 Ks"), exposed to templates as
+  the `| money` / `| kyat` Jinja filters in `app/__init__.py`.
+- Overdue = ACTIVE loan whose due date (start date + months)
+  has passed with money still owed (`app/utils/format.py`:
+  `loan_due_date`, `months_overdue`).

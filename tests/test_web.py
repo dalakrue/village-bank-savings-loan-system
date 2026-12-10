@@ -98,7 +98,8 @@ class WebTestCase(unittest.TestCase):
                          data={"action": "deposit", "amount": "100000"},
                          follow_redirects=True)
         response = self.client.get("/accounts/SV-0001")
-        self.assertIn(b"100000.00", response.data)
+        # Phase 3 UI: money is shown as "100,000.00 Ks".
+        self.assertIn(b"100,000.00 Ks", response.data)
 
         # Over-withdraw is blocked, balance unchanged.
         response = self.client.post(
@@ -106,19 +107,19 @@ class WebTestCase(unittest.TestCase):
             data={"action": "withdraw", "amount": "100001"},
             follow_redirects=True)
         self.assertIn(b"Not enough balance", response.data)
-        self.assertIn(b"100000.00",
+        self.assertIn(b"100,000.00 Ks",
                       self.client.get("/accounts/SV-0001").data)
         self.client.post("/accounts/SV-0001",
                          data={"action": "withdraw", "amount": "40000"},
                          follow_redirects=True)
-        self.assertIn(b"60000.00",
+        self.assertIn(b"60,000.00 Ks",
                       self.client.get("/accounts/SV-0001").data)
 
         # Interest for 90 days on 60,000 at 6% = 887.67.
         self.client.post("/accounts/SV-0001",
                          data={"action": "interest", "days": "90"},
                          follow_redirects=True)
-        self.assertIn(b"60887.67",
+        self.assertIn(b"60,887.67 Ks",
                       self.client.get("/accounts/SV-0001").data)
 
         # New loan: 120,000 at 0% for 12 months = 10,000/month,
@@ -129,8 +130,8 @@ class WebTestCase(unittest.TestCase):
                   "principal": "120000", "rate_percent": "0",
                   "months": "12"},
             follow_redirects=True)
-        self.assertIn(b"10000.00", response.data)
-        self.assertIn(b"Repayment schedule", response.data)
+        self.assertIn(b"10,000.00 Ks", response.data)
+        self.assertIn(b"Repayment Schedule", response.data)
         # Schedule rows: 12 months, last remaining 0.00.
         self.assertIn(b">12<", response.data)
         self.assertIn(b"0.00", response.data)
@@ -139,7 +140,7 @@ class WebTestCase(unittest.TestCase):
         self.client.post("/loans/1", data={"amount": "10000"},
                          follow_redirects=True)
         response = self.client.get("/loans/1")
-        self.assertIn(b"110000.00", response.data)
+        self.assertIn(b"110,000.00 Ks", response.data)
         self.assertIn(b"LOAN_REPAY", response.data)
 
     def test_change_password(self):

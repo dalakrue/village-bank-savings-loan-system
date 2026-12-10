@@ -95,6 +95,16 @@ class SqliteRepository(Repository):
         customer.customer_id = cur.lastrowid
         return customer
 
+    def update_customer(self, customer: Customer) -> Customer:
+        self._exec(
+            "UPDATE CUSTOMER SET name = ?, village = ?, phone = ?,"
+            " id_card = ? WHERE customer_id = ?",
+            (customer.name, customer.village, customer.phone,
+             customer.id_card, customer.customer_id),
+        )
+        self._commit()
+        return customer
+
     # --- Savings accounts ---
     def list_accounts(self):
         rows = self._exec(
@@ -188,6 +198,28 @@ class SqliteRepository(Repository):
             " ORDER BY txn_id DESC LIMIT ?",
             (account_no, limit),
         ).fetchall()
+        return [self._transaction(r) for r in rows]
+
+    def list_all_transactions(self, limit=100, txn_type=None,
+                              account_no=None, date_from=None,
+                              date_to=None):
+        sql = 'SELECT * FROM "TRANSACTION" WHERE 1 = 1'
+        params = []
+        if txn_type:
+            sql += " AND txn_type = ?"
+            params.append(txn_type)
+        if account_no:
+            sql += " AND account_no = ?"
+            params.append(account_no)
+        if date_from:
+            sql += " AND date(txn_at) >= date(?)"
+            params.append(date_from)
+        if date_to:
+            sql += " AND date(txn_at) <= date(?)"
+            params.append(date_to)
+        sql += " ORDER BY txn_id DESC LIMIT ?"
+        params.append(int(limit))
+        rows = self._exec(sql, tuple(params)).fetchall()
         return [self._transaction(r) for r in rows]
 
     def total_repaid(self, loan_id):

@@ -1,11 +1,21 @@
 {% extends "base.html" %}
+{% block title %}New Customer{% endblock %}
+{% block page_title %}New Customer{% endblock %}
 {% block content %}
-<h2>New Customer</h2>
-<form method="post">
-  <label>Name <input name="name" required></label>
-  <label>Village <input name="village" required></label>
-  <label>Phone <input name="phone"></label>
-  <label>ID Card <input name="id_card"></label>
-  <button type="submit">Save Customer</button>
-</form>
+<div class="card" style="max-width: 640px;">
+  <h2>New Customer</h2>
+  <p class="text-muted">Register a villager as a bank customer. Name and village are required.</p>
+  <form method="post" class="stacked">
+    <label>Name <input name="name" required placeholder="e.g. Aung Kyaw"></label>
+    <label>Village <input name="village" required placeholder="e.g. Shwe Village"></label>
+    <div class="form-row">
+      <label>Phone <input name="phone" placeholder="09-xxxxxxxxx"></label>
+      <label>ID Card <input name="id_card" placeholder="Optional"></label>
+    </div>
+    <div class="actions">
+      <button type="submit" class="btn btn-gold">Save Customer</button>
+      <a class="btn btn-outline" href="{{ url_for('accounts.dashboard') }}">Cancel</a>
+    </div>
+  </form>
+</div>
 {% endblock %}
