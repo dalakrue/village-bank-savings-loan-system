@@ -28,6 +28,11 @@ class Repository:
     def get_customer(self, customer_id) -> Customer | None:
         raise NotImplementedError
 
+    def search_customers(self, query):
+        """Customers whose name, village or phone contains `query`
+        (case-insensitive, at most 50 rows). Empty query lists all."""
+        raise NotImplementedError
+
     def save_customer(self, customer: Customer) -> Customer:
         raise NotImplementedError
 

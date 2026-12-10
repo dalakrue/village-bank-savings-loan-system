@@ -6,6 +6,7 @@ use (init_db). No server, no password, no extra install.
 """
 
 import sqlite3
+import threading
 from decimal import Decimal
 from pathlib import Path
 
@@ -25,49 +26,84 @@ class SqliteRepository(Repository):
     def __init__(self, db_path: str):
         self.db_path = db_path
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(db_path)
+        # One shared connection, used by every request thread
+        # (gunicorn --threads). check_same_thread=False allows
+        # that, and self._lock makes every statement atomic —
+        # without the lock, two threads could interleave a
+        # deposit and a withdrawal and corrupt the balance.
+        self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        self._lock = threading.RLock()
         self.conn.row_factory = sqlite3.Row
-        self.conn.execute("PRAGMA foreign_keys = ON")
+        self._exec("PRAGMA foreign_keys = ON")
 
     def init_db(self):
-        self.conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-        self.conn.commit()
+        # Idempotent: db/schema.sql uses CREATE TABLE IF NOT EXISTS
+        # and INSERT OR IGNORE, so running this twice (every app
+        # start, or scripts/seed.py) never duplicates seed data.
+        with self._lock:
+            self.conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+            self._commit()
 
     def close(self):
-        self.conn.close()
+        with self._lock:
+            self.conn.close()
+
+    def _exec(self, sql, params=()):
+        """Run one statement under the lock; returns the cursor."""
+        with self._lock:
+            return self.conn.execute(sql, params)
+
+    def _commit(self):
+        """Commit under the same lock, so a commit can never land
+        between another thread's statement and its own commit."""
+        with self._lock:
+            self.conn.commit()
 
     # --- Customers ---
     def list_customers(self):
-        rows = self.conn.execute(
+        rows = self._exec(
             "SELECT * FROM CUSTOMER ORDER BY customer_id"
         ).fetchall()
         return [self._customer(r) for r in rows]
 
     def get_customer(self, customer_id):
-        row = self.conn.execute(
+        row = self._exec(
             "SELECT * FROM CUSTOMER WHERE customer_id = ?", (customer_id,)
         ).fetchone()
         return self._customer(row) if row else None
 
+    def search_customers(self, query):
+        query = (query or "").strip()
+        if not query:
+            return self.list_customers()
+        like = f"%{query}%"
+        rows = self._exec(
+            "SELECT * FROM CUSTOMER WHERE name LIKE ? COLLATE NOCASE"
+            " OR village LIKE ? COLLATE NOCASE OR phone LIKE ?"
+            " ORDER BY customer_id LIMIT 50",
+            (like, like, like),
+        ).fetchall()
+        return [self._customer(r) for r in rows]
+
     def save_customer(self, customer: Customer) -> Customer:
-        cur = self.conn.execute(
+        cur = self._exec(
             "INSERT INTO CUSTOMER (name, village, phone, id_card)"
             " VALUES (?, ?, ?, ?)",
             (customer.name, customer.village, customer.phone, customer.id_card),
         )
-        self.conn.commit()
+        self._commit()
         customer.customer_id = cur.lastrowid
         return customer
 
     # --- Savings accounts ---
     def list_accounts(self):
-        rows = self.conn.execute(
+        rows = self._exec(
             "SELECT * FROM SAVINGS_ACCOUNT ORDER BY account_no"
         ).fetchall()
         return [self._account(r) for r in rows]
 
     def get_account(self, account_no):
-        row = self.conn.execute(
+        row = self._exec(
             "SELECT * FROM SAVINGS_ACCOUNT WHERE account_no = ?", (account_no,)
         ).fetchone()
         return self._account(row) if row else None
@@ -75,7 +111,7 @@ class SqliteRepository(Repository):
     def save_account(self, account: SavingsAccount) -> SavingsAccount:
         existing = self.get_account(account.account_no)
         if existing is None:
-            self.conn.execute(
+            self._exec(
                 "INSERT INTO SAVINGS_ACCOUNT"
                 " (account_no, customer_id, balance, rate_percent, status)"
                 " VALUES (?, ?, ?, ?, ?)",
@@ -83,17 +119,17 @@ class SqliteRepository(Repository):
                  str(account.rate_percent), account.status),
             )
         else:
-            self.conn.execute(
+            self._exec(
                 "UPDATE SAVINGS_ACCOUNT SET balance = ?, rate_percent = ?,"
                 " status = ? WHERE account_no = ?",
                 (str(account.balance), str(account.rate_percent),
                  account.status, account.account_no),
             )
-        self.conn.commit()
+        self._commit()
         return account
 
     def next_account_no(self) -> str:
-        row = self.conn.execute(
+        row = self._exec(
             "SELECT MAX(account_no) AS m FROM SAVINGS_ACCOUNT"
         ).fetchone()
         last = row["m"] if row and row["m"] else "SV-0000"
@@ -102,20 +138,20 @@ class SqliteRepository(Repository):
 
     # --- Loans ---
     def list_loans(self):
-        rows = self.conn.execute(
+        rows = self._exec(
             "SELECT * FROM LOAN ORDER BY loan_id"
         ).fetchall()
         return [self._loan(r) for r in rows]
 
     def get_loan(self, loan_id):
-        row = self.conn.execute(
+        row = self._exec(
             "SELECT * FROM LOAN WHERE loan_id = ?", (loan_id,)
         ).fetchone()
         return self._loan(row) if row else None
 
     def save_loan(self, loan: Loan) -> Loan:
         if loan.loan_id is None:
-            cur = self.conn.execute(
+            cur = self._exec(
                 "INSERT INTO LOAN (customer_id, account_no, principal,"
                 " rate_percent, months, monthly_payment, status)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -123,31 +159,31 @@ class SqliteRepository(Repository):
                  str(loan.rate_percent), loan.months,
                  str(loan.monthly_payment), loan.status),
             )
-            self.conn.commit()
+            self._commit()
             loan.loan_id = cur.lastrowid
         else:
-            self.conn.execute(
+            self._exec(
                 "UPDATE LOAN SET status = ? WHERE loan_id = ?",
                 (loan.status, loan.loan_id),
             )
-            self.conn.commit()
+            self._commit()
         return loan
 
     # --- Transactions ---
     def add_transaction(self, txn: Transaction) -> Transaction:
-        cur = self.conn.execute(
+        cur = self._exec(
             'INSERT INTO "TRANSACTION"'
             " (account_no, loan_id, txn_type, amount, balance_after, note)"
             " VALUES (?, ?, ?, ?, ?, ?)",
             (txn.account_no, txn.loan_id, txn.txn_type, str(txn.amount),
              str(txn.balance_after), txn.note),
         )
-        self.conn.commit()
+        self._commit()
         txn.txn_id = cur.lastrowid
         return txn
 
     def list_transactions(self, account_no, limit=50):
-        rows = self.conn.execute(
+        rows = self._exec(
             'SELECT * FROM "TRANSACTION" WHERE account_no = ?'
             " ORDER BY txn_id DESC LIMIT ?",
             (account_no, limit),
@@ -155,7 +191,7 @@ class SqliteRepository(Repository):
         return [self._transaction(r) for r in rows]
 
     def total_repaid(self, loan_id):
-        row = self.conn.execute(
+        row = self._exec(
             'SELECT COALESCE(SUM(amount), 0) AS total FROM "TRANSACTION"'
             " WHERE loan_id = ? AND txn_type = 'LOAN_REPAY'",
             (loan_id,),

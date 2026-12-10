@@ -80,7 +80,9 @@ class ServiceTestCase(unittest.TestCase):
         loan = self.loans.record_repayment(loan.loan_id, "88848.79")
         self.assertEqual(loan.status, "ACTIVE")
         remaining = self.loans.remaining_due(loan.loan_id)
-        self.assertEqual(remaining, Decimal("977336.69"))
+        # Total due is the schedule total 1,066,185.45 (see
+        # interest.loan_total_interest), minus 88,848.79 repaid.
+        self.assertEqual(remaining, Decimal("977336.66"))
 
     def test_loan_fully_repaid_marks_paid(self):
         account = self.savings.open_account(self.customer.customer_id)

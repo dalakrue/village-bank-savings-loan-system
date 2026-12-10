@@ -1,10 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
+<h2>Dashboard</h2>
+<p>{{ totals.customers }} customers — {{ totals.accounts }} savings accounts — total balance <strong>{{ totals.total_balance }} MMK</strong> — {{ totals.active_loans }} active loans</p>
+
+<form method="get" action="{{ url_for('accounts.dashboard') }}">
+  <label>Search customer (name, village, or phone)
+    <input name="q" value="{{ query }}" placeholder="e.g. Aung Kyaw">
+  </label>
+  <button type="submit">Search</button>
+  {% if query %}<a href="{{ url_for('accounts.dashboard') }}">Show all</a>{% endif %}
+</form>
+
 <h2>Customers</h2>
 <table>
   <tr><th>ID</th><th>Name</th><th>Village</th><th>Phone</th></tr>
   {% for c in customers %}
-  <tr><td>{{ c.customer_id }}</td><td>{{ c.name }}</td><td>{{ c.village }}</td><td>{{ c.phone }}</td></tr>
+  <tr><td>{{ c.customer_id }}</td><td><a href="{{ url_for('accounts.customer_detail', customer_id=c.customer_id) }}">{{ c.name }}</a></td><td>{{ c.village }}</td><td>{{ c.phone }}</td></tr>
+  {% else %}
+  <tr><td colspan="4">No customers found.</td></tr>
   {% endfor %}
 </table>
 

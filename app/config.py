@@ -13,6 +13,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 class Config:
+    # Environment: "development" (default, local) or "production"
+    # (Render / live). In production a real secret key is required
+    # — see app/__init__.py, which refuses to start without one.
+    ENV = os.environ.get("VB_ENV", "development").lower()
+    DEBUG = os.environ.get("VB_DEBUG", "0") == "1"
     SECRET_KEY = os.environ.get("VB_SECRET_KEY", "dev-only-change-me")
     # Database: "sqlite" (default, local) or "ibmi" (IBM i via ODBC).
     DB = os.environ.get("VB_DB", "sqlite").lower()

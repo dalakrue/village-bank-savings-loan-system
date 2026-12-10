@@ -4,9 +4,14 @@ create_app() builds the app, picks the database from the config
 (VB_DB: "sqlite" by default, "ibmi" for IBM i via ODBC), and
 registers the blueprints. Nothing here knows which database is
 behind the repository interface - see app/repositories/base.py.
+
+Production safety (Phase 2): in production (VB_ENV=production)
+the app refuses to start with the default secret key, and debug
+is off. /healthz answers without login so a host (Render) can
+check the app is up.
 """
 
-from flask import Flask
+from flask import Flask, jsonify
 
 from app.config import Config
 from app.repositories.ibmi_odbc_repo import IbmiOdbcRepository
@@ -24,6 +29,18 @@ def _make_repo(config: Config):
 
 
 def create_app(config_class=Config):
+    if (config_class.ENV == "production"
+            and config_class.SECRET_KEY == "dev-only-change-me"):
+        raise ValueError(
+            "VB_ENV=production needs a real VB_SECRET_KEY. "
+            "Set it in the environment (Render dashboard / .env), "
+            "never in git.")
+    if (config_class.ENV == "production"
+            and config_class.STAFF_PASSWORD == "staff123"):
+        raise ValueError(
+            "VB_ENV=production needs a real VB_STAFF_PASSWORD, "
+            "not the demo password. Set it in the environment "
+            "(Render dashboard / .env), never in git.")
     app = Flask(__name__)
     app.config.from_object(config_class)
     app.config["STAFF_USER"] = config_class.STAFF_USER
@@ -36,6 +53,11 @@ def create_app(config_class=Config):
     app.register_blueprint(auth_bp)
     app.register_blueprint(accounts_bp)
     app.register_blueprint(loans_bp)
+
+    @app.route("/healthz")
+    def healthz():
+        """No login needed: hosts use this to check the app is up."""
+        return jsonify(status="ok")
 
     @app.teardown_appcontext
     def close_repo(_error=None):

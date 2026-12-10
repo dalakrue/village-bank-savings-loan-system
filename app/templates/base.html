@@ -14,6 +14,7 @@
       <a href="{{ url_for('accounts.new_customer') }}">New Customer</a> |
       <a href="{{ url_for('accounts.new_account') }}">New Account</a> |
       <a href="{{ url_for('loans.new_loan') }}">New Loan</a> |
+      <a href="{{ url_for('auth.change_password') }}">Change Password</a> |
       <a href="{{ url_for('auth.logout') }}">Logout ({{ session['staff'] }})</a>
     </nav>
     {% endif %}

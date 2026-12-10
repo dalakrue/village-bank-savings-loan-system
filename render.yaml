@@ -1,0 +1,35 @@
+# Render free tier — Myanmar Village Bank Savings & Loan System.
+# FREE: no card is needed for a Render free web service.
+# Deploy from the Render dashboard (docs/deploy.md) — do not
+# create the service by hand-editing this file alone.
+# Limits of the free tier, honestly: the service sleeps after
+# inactivity (first visit after a pause is slow), and the SQLite
+# file is on an ephemeral disk — it resets when Render restarts
+# or redeploys the service. So Render is the free DEMO / seminar
+# site. The permanent record is the IBM i database (THET1) —
+# set VB_DB=ibmi only on a machine with the ODBC driver, never
+# by putting a PUB400 password in this file.
+services:
+  - type: web
+    name: village-bank
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 60
+    healthCheckPath: /healthz
+    envVars:
+      - key: VB_ENV
+        value: production
+      - key: VB_DB
+        value: sqlite
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: VB_SECRET_KEY
+        generateValue: true
+      # Staff login. Render asks you to type these two values in
+      # the dashboard when you create the service (sync: false).
+      # Do NOT write a real password in this file — it is in git.
+      - key: VB_STAFF_USER
+        value: staff
+      - key: VB_STAFF_PASSWORD
+        sync: false

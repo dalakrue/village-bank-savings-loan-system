@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Customer {{ customer.customer_id }} — {{ customer.name }}</h2>
+<p>Village: {{ customer.village }} — Phone: {{ customer.phone }} — ID Card: {{ customer.id_card }}</p>
+
+<h3>Savings Accounts</h3>
+<table>
+  <tr><th>Account</th><th>Balance (MMK)</th><th>Rate %</th><th>Status</th></tr>
+  {% for a in accounts %}
+  <tr><td><a href="{{ url_for('accounts.account_detail', account_no=a.account_no) }}">{{ a.account_no }}</a></td><td>{{ a.balance }}</td><td>{{ a.rate_percent }}</td><td>{{ a.status }}</td></tr>
+  {% else %}
+  <tr><td colspan="4">No savings account yet. <a href="{{ url_for('accounts.new_account') }}">Open one</a>.</td></tr>
+  {% endfor %}
+</table>
+
+<h3>Loans</h3>
+<table>
+  <tr><th>Loan</th><th>Account</th><th>Principal (MMK)</th><th>Monthly Payment (MMK)</th><th>Status</th></tr>
+  {% for l in loans %}
+  <tr><td><a href="{{ url_for('loans.loan_detail', loan_id=l.loan_id) }}">{{ l.loan_id }}</a></td><td>{{ l.account_no }}</td><td>{{ l.principal }}</td><td>{{ l.monthly_payment }}</td><td>{{ l.status }}</td></tr>
+  {% else %}
+  <tr><td colspan="5">No loans yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

@@ -17,7 +17,10 @@ All tools are free. No payment, no card. Laptop + internet only.
 4. Open http://127.0.0.1:5000 — demo login `staff` / `staff123`.
    Change the login in `.env` before any real use.
 5. Local data is created automatically in `instance/village-bank.db`
-   from `db/schema.sql` on first run. Delete that file to start fresh.
+   from `db/schema.sql` on first run. To create it on purpose
+   (and check it), run `python scripts/seed.py` — safe to run
+   twice, it never duplicates the sample data; add `--fresh`
+   to delete the local DB and start fresh.
 
 ## 2. COBOL in VS Code (exact-money layer)
 
@@ -55,7 +58,9 @@ works — see step 4 if this fails.
 3. In the Library List, add `THET1` and set it as the current library.
 4. In the Object Browser, open `THET1 / QRPGLESRC`, open a member
    (`CUSTMAINT`, `SAVMAINT`, `LOANMAINT`, `CUSTLIST`), edit and save.
-   Use the extension's Compile action — it runs `CRTBNDRPG`.
+   Use the extension's Compile action — for these programs it
+   must run `CRTSQLRPGI`, not `CRTBNDRPG`, because they use
+   embedded SQL (see `src/rpgle/README.md`).
 5. Run a program from a 5250 session or the extension terminal:
    ```
    CALL THET1/CUSTMAINT

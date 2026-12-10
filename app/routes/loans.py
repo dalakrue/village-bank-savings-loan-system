@@ -4,6 +4,7 @@ from flask import Blueprint, current_app, flash, redirect, render_template, \
     request, url_for
 
 from app.routes.auth import login_required
+from app.services.interest import repayment_schedule
 from app.services.loan_service import LoanService
 
 loans_bp = Blueprint("loans", __name__)
@@ -59,5 +60,8 @@ def loan_detail(loan_id):
                            customer=repo.get_customer(loan.customer_id),
                            repaid=repo.total_repaid(loan_id),
                            remaining=_loans().remaining_due(loan_id),
+                           schedule=repayment_schedule(
+                               loan.principal, loan.rate_percent,
+                               loan.months),
                            transactions=repo.list_transactions(
                                loan.account_no))

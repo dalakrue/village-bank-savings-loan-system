@@ -1,4 +1,10 @@
-"""Staff screens: customers, savings accounts, deposit, withdraw."""
+"""Staff screens: customers, savings accounts, deposit, withdraw.
+
+Dashboard search (?q=) uses the repository search, so it works
+on SQLite and on IBM i without a new code path.
+"""
+
+from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, current_app, flash, redirect, render_template, \
     request, url_for
@@ -22,10 +28,36 @@ def _savings():
 @login_required
 def dashboard():
     repo = _repo()
-    return render_template("dashboard.html",
-                           customers=repo.list_customers(),
-                           accounts=repo.list_accounts(),
-                           loans=repo.list_loans())
+    query = request.args.get("q", "").strip()
+    customers = (repo.search_customers(query) if query
+                 else repo.list_customers())
+    accounts = repo.list_accounts()
+    loans = repo.list_loans()
+    totals = {
+        "customers": len(customers),
+        "accounts": len(accounts),
+        "total_balance": sum((a.balance for a in accounts), Decimal("0.00")),
+        "active_loans": sum(1 for l in loans if l.status == "ACTIVE"),
+    }
+    return render_template("dashboard.html", customers=customers,
+                           accounts=accounts, loans=loans,
+                           query=query, totals=totals)
+
+
+@accounts_bp.route("/customers/<int:customer_id>")
+@login_required
+def customer_detail(customer_id):
+    repo = _repo()
+    customer = repo.get_customer(customer_id)
+    if customer is None:
+        flash("Customer not found.")
+        return redirect(url_for("accounts.dashboard"))
+    accounts = [a for a in repo.list_accounts()
+                if a.customer_id == customer_id]
+    loans = [l for l in repo.list_loans()
+             if l.customer_id == customer_id]
+    return render_template("customer.html", customer=customer,
+                           accounts=accounts, loans=loans)
 
 
 @accounts_bp.route("/customers/new", methods=["GET", "POST"])
@@ -50,9 +82,14 @@ def new_account():
     repo = _repo()
     if request.method == "POST":
         try:
+            try:
+                rate = Decimal(str(request.form.get("rate_percent", "6.00")))
+            except InvalidOperation as exc:
+                raise ValueError("Rate must be a number.") from exc
+            if rate < 0 or rate > 100:
+                raise ValueError("Rate must be between 0 and 100.")
             account = _savings().open_account(
-                int(request.form["customer_id"]),
-                request.form.get("rate_percent", "6.00"))
+                int(request.form["customer_id"]), rate)
             flash(f"Account {account.account_no} opened.")
             return redirect(url_for("accounts.account_detail",
                                     account_no=account.account_no))

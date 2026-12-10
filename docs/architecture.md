@@ -154,6 +154,42 @@ in each program — read them before compiling on IBM i.
 Rule of thumb: **if a change touches two layers, the interface between
 them is wrong — fix the interface, not both layers.**
 
+## Migration and seeding (Phase 2)
+
+- **Local (SQLite):** `python scripts/seed.py` creates the tables
+  and the 3 sample customers. It calls `init_db()` twice on
+  purpose — the second run must add nothing. It is safe to run
+  the script again any time; `db/schema.sql` uses
+  `CREATE TABLE IF NOT EXISTS` and `INSERT OR IGNORE`.
+  `python scripts/seed.py --fresh` deletes the local DB first.
+- **Live (IBM i):** `db/ibmi-ddl.sql` creates the same tables in
+  `THET1`. Its seed rows are guarded with `WHERE NOT EXISTS`,
+  so running the file twice adds nothing. There is no automatic
+  migration on IBM i — the student runs the SQL file once in
+  ACS Run SQL Scripts (see `docs/setup-windows.md`).
+- **One money rule, one schedule:** the loan total interest is
+  the sum of the month-by-month schedule interest
+  (`repayment_schedule()` in Python, the PERFORM loop in
+  `LOANINT.cbl`), not payment x months. The final month is
+  adjusted so the balance ends at exactly 0.00. On the
+  1,000,000 / 12% / 12-month example the schedule total is
+  66,185.45; payment x months would give 66,185.48. The
+  schedule is what the customer actually pays, so it is the
+  honest total — and `remaining_due()` uses it, so it always
+  matches the schedule on the loan screen. Phase 2 caught this
+  0.03 difference in testing and fixed COBOL to match Python.
+- **Thread safety (Phase 2):** the SQLite repository holds one
+  shared connection. Gunicorn serves requests on several
+  threads, and SQLite rejects a connection used from another
+  thread — the live gunicorn smoke test crashed on this.
+  The fix, in `sqlite_repo.py`: `check_same_thread=False`
+  plus one `threading.RLock` guarding every statement and
+  commit (`_exec` / `_commit`). Honest limit: the lock makes
+  each *statement* atomic, not a whole multi-statement flow
+  (deposit = save + audit row). That is acceptable for a
+  one-staff demo; the IBM i path uses autocommit per statement
+  in the same way.
+
 ## Security notes
 
 - Staff login is a simple username/password check in

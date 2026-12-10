@@ -79,6 +79,21 @@ class IbmiOdbcRepository(Repository):
         )
         return self._customer(row) if row else None
 
+    def search_customers(self, query):
+        query = (query or "").strip()
+        if not query:
+            return self.list_customers()
+        like = f"%{query.upper()}%"
+        rows = self._all(
+            "SELECT CUSTOMER_ID, NAME, VILLAGE, PHONE, ID_CARD, CREATED_AT"
+            " FROM THET1.CUSTOMER"
+            " WHERE UPPER(NAME) LIKE ? OR UPPER(VILLAGE) LIKE ?"
+            " OR PHONE LIKE ? ORDER BY CUSTOMER_ID"
+            " FETCH FIRST 50 ROWS ONLY",
+            (like, like, f"%{query}%"),
+        )
+        return [self._customer(r) for r in rows]
+
     def save_customer(self, customer: Customer) -> Customer:
         cur = self.conn.execute(
             "INSERT INTO THET1.CUSTOMER (NAME, VILLAGE, PHONE, ID_CARD)"

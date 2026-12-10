@@ -51,9 +51,11 @@ class TestMonthlyPayment(unittest.TestCase):
             monthly_payment("120000", "0", 12), Decimal("10000.00"))
 
     def test_total_interest(self):
-        # 88,848.79 x 12 - 1,000,000 = 66,185.48
+        # Schedule total, not payment x months: the final month is
+        # adjusted so the balance ends at 0.00, so this is 66,185.45
+        # (payment x months would give 66,185.48). See interest.py.
         self.assertEqual(
-            loan_total_interest("1000000", "12", 12), Decimal("66185.48"))
+            loan_total_interest("1000000", "12", 12), Decimal("66185.45"))
 
     def test_bad_inputs_rejected(self):
         with self.assertRaises(ValueError):

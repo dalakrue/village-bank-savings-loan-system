@@ -25,6 +25,10 @@ used by COBOL, RPG on IBM i, and a Python Flask web application.
 | Customer, savings, loan and transaction records on IBM i | RPG programs (IBM i) |
 | Printed customer list and loan report | RPG programs (IBM i) |
 | Balance, history, staff login | Flask web |
+| Search customers, customer detail page | Flask web (Phase 2) |
+| Month-by-month repayment schedule | Flask web (Phase 2) |
+| Change staff password | Flask web (Phase 2) |
+| Health check for the host (`/healthz`) | Flask web (Phase 2) |
 
 ## Architecture (text diagram)
 
@@ -74,19 +78,26 @@ village-bank-savings-loan-system/
 ├── LICENSE                   MIT licence
 ├── .gitignore
 ├── .env.example              Copy to .env; never commit real passwords
-├── requirements.txt          Flask only
-├── run.py                    Start the Flask web app
+├── requirements.txt          Flask + gunicorn (production server)
+├── run.py                    Start the Flask web app (local)
+├── wsgi.py                   Production entry point (gunicorn wsgi:app)
+├── Procfile                  Render start command
+├── render.yaml               Render free-tier service definition
 ├── docs/
 │   ├── architecture.md       Layered design and why it expands safely
-│   └── setup-windows.md      Setup on Windows, step by step
+│   ├── setup-windows.md      Setup on Windows, step by step
+│   ├── deploy.md             Free deployment, click by click (Render first)
+│   └── validation.md         Validation results, Phase 2 (honest numbers)
 ├── db/
 │   ├── schema.sql            SQLite schema + seed data
 │   └── ibmi-ddl.sql          DB2 schema for IBM i, library THET1
+├── scripts/
+│   └── seed.py               Create / seed the local DB, idempotent
 ├── src/
 │   ├── cobol/                SAVINT, LOANINT, MONEY copybook
 │   └── rpgle/                CUSTMAINT, SAVMAINT, LOANMAINT, CUSTLIST
 ├── app/
-│   ├── __init__.py           App factory (create_app)
+│   ├── __init__.py           App factory (create_app) + /healthz
 │   ├── config.py             Env-based config, SQLite default
 │   ├── models.py             Dataclasses for the 4 tables
 │   ├── services/             Interest + savings/loan business rules
@@ -96,7 +107,9 @@ village-bank-savings-loan-system/
 │   └── static/               style.css
 └── tests/
     ├── test_interest.py      Savings + loan interest (pure Python)
-    └── test_services.py      Savings/loan services on a temp SQLite DB
+    ├── test_services.py      Savings/loan services on a temp SQLite DB
+    ├── test_migration.py     Seed idempotency, search, repayment schedule
+    └── test_web.py           Full staff flow in the Flask test client
 ```
 
 ## Quick start (local, no IBM i needed)
@@ -107,14 +120,27 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env
+python scripts/seed.py
 python run.py
 ```
 
 Then open http://127.0.0.1:5000 — demo login `staff` / `staff123`
-(change this in `.env` before any real use).
+(change this in `.env` before any real use, or on the
+Change Password page after logging in).
 
-Local data lives in `instance/village-bank.db`, created automatically
-from `db/schema.sql` on first run.
+Local data lives in `instance/village-bank.db`, created by
+`scripts/seed.py` (safe to run twice — it never duplicates
+the sample data). Delete that file, or run
+`python scripts/seed.py --fresh`, to start fresh.
+
+## Free website (Render)
+
+The app is ready to deploy on Render's free tier — no card.
+You create the free account yourself; the exact steps are in
+[`docs/deploy.md`](docs/deploy.md). The Render site is the
+free demo / seminar site (it sleeps when idle, and its SQLite
+file resets on redeploy); the permanent record is IBM i.
+A PythonAnywhere free fallback is in the same document.
 
 ## Quick start (with IBM i / PUB400)
 
@@ -151,8 +177,21 @@ from `db/schema.sql` on first run.
 
 ## Status
 
-Foundation (this repo): database, COBOL interest programs, RPGLE
-maintenance + report programs, Flask web with login/accounts/loans,
-and tests for the interest maths. To be done by the student:
-run it on PUB400, compile the RPGLE members, test end-to-end,
-get teacher approval of the proposal.
+Phase 2 (this repo, Dec 10, 2026): everything in the foundation,
+plus customer search, customer detail page, month-by-month
+repayment schedule, change-password page, health check
+(`/healthz`), an idempotent seed/migration script
+(`scripts/seed.py`), a thread-safe SQLite repository (the live
+gunicorn test found and fixed a thread crash), production
+guards (no default secret key in production, debug off), and
+free deployment config for Render (`render.yaml`, `Procfile`,
+`wsgi.py`) with click-by-click steps in `docs/deploy.md`.
+Validation results: see [`docs/validation.md`](docs/validation.md)
+— 23/23 tests pass, COBOL and Python agree exactly
+(loan total interest 66,185.45 on the 1,000,000 / 12% /
+12-month example).
+
+To be done by the student: create the free Render account
+and deploy (steps in `docs/deploy.md`); run it on PUB400
+(`db/ibmi-ddl.sql`, compile the RPGLE members with
+`CRTSQLRPGI`); get teacher approval of the proposal.
