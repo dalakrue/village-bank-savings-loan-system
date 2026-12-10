@@ -10,7 +10,8 @@ from flask import Blueprint, current_app, flash, redirect, render_template, \
     request, url_for
 
 from app.models import Customer
-from app.routes.auth import login_required
+from app.routes.auth import current_actor, login_required
+from app.services.audit_service import AuditService
 from app.services.report_service import ReportService
 from app.services.savings_service import SavingsService
 from app.services.statement_service import StatementService
@@ -77,6 +78,11 @@ def new_customer():
             flash("Name and village are required.")
         else:
             _repo().save_customer(customer)
+            AuditService(_repo()).record(
+                current_actor(), "CUSTOMER_CREATED", "CUSTOMER",
+                customer.customer_id,
+                f"Customer {customer.customer_id} created: "
+                f"{customer.name}, {customer.village}.")
             return redirect(url_for("accounts.dashboard"))
     return render_template("new_customer.html")
 
@@ -94,7 +100,8 @@ def new_account():
             if rate < 0 or rate > 100:
                 raise ValueError("Rate must be between 0 and 100.")
             account = _savings().open_account(
-                int(request.form["customer_id"]), rate)
+                int(request.form["customer_id"]), rate,
+                actor=current_actor())
             flash(f"Account {account.account_no} opened.")
             return redirect(url_for("accounts.account_detail",
                                     account_no=account.account_no))
@@ -128,17 +135,21 @@ def account_detail(account_no):
         action = request.form.get("action")
         try:
             if action == "deposit":
-                _savings().deposit(account_no, request.form["amount"])
+                _savings().deposit(account_no, request.form["amount"],
+                                   actor=current_actor())
                 flash("Deposit saved.")
             elif action == "withdraw":
-                _savings().withdraw(account_no, request.form["amount"])
+                _savings().withdraw(account_no, request.form["amount"],
+                                    actor=current_actor())
                 flash("Withdrawal saved.")
             elif action == "interest":
                 _savings().apply_interest(account_no,
-                                          int(request.form["days"]))
+                                          int(request.form["days"]),
+                                          actor=current_actor())
                 flash("Interest added.")
             elif action == "close":
-                _savings().close_account(account_no)
+                _savings().close_account(account_no,
+                                         actor=current_actor())
                 flash("Account closed.")
             account = repo.get_account(account_no)
         except ValueError as exc:

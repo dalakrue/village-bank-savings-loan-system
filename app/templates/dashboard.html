@@ -5,10 +5,10 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">{% endblock %}
 {% block content %}
 <div class="stat-grid">
-  <div class="stat-card"><span class="stat-icon">👥</span><div class="stat-label">Customers</div><div class="stat-value">{{ totals.customers }}</div><div class="stat-sub">{{ totals.accounts }} savings accounts</div></div>
-  <div class="stat-card gold"><span class="stat-icon">💰</span><div class="stat-label">Total Savings</div><div class="stat-value money">{{ totals.total_balance | kyat }}</div><div class="stat-sub">Interest earned: {{ totals.interest_earned | kyat }}</div></div>
-  <div class="stat-card"><span class="stat-icon">📄</span><div class="stat-label">Active Loans</div><div class="stat-value">{{ totals.active_loans }}</div><div class="stat-sub">of {{ totals.total_loans }} loans in total</div></div>
-  <div class="stat-card {{ 'red' if totals.overdue_count else '' }}"><span class="stat-icon">⚠️</span><div class="stat-label">Loan Outstanding</div><div class="stat-value money">{{ totals.outstanding | kyat }}</div><div class="stat-sub">{{ totals.overdue_count }} overdue loan{{ 's' if totals.overdue_count != 1 else '' }} — follow up</div></div>
+  <div class="stat-card"><span class="stat-icon">👥</span><div class="stat-label">{{ t('stat_customers') }}</div><div class="stat-value">{{ totals.customers }}</div><div class="stat-sub">{{ totals.accounts }} savings accounts</div></div>
+  <div class="stat-card gold"><span class="stat-icon">💰</span><div class="stat-label">{{ t('stat_total_savings') }}</div><div class="stat-value money">{{ totals.total_balance | kyat }}</div><div class="stat-sub">Interest earned: {{ totals.interest_earned | kyat }}</div></div>
+  <div class="stat-card"><span class="stat-icon">📄</span><div class="stat-label">{{ t('stat_active_loans') }}</div><div class="stat-value">{{ totals.active_loans }}</div><div class="stat-sub">of {{ totals.total_loans }} loans in total</div></div>
+  <div class="stat-card {{ 'red' if totals.overdue_count else '' }}"><span class="stat-icon">⚠️</span><div class="stat-label">{{ t('stat_outstanding') }}</div><div class="stat-value money">{{ totals.outstanding | kyat }}</div><div class="stat-sub">{{ totals.overdue_count }} overdue loan{{ 's' if totals.overdue_count != 1 else '' }} — follow up</div></div>
 </div>
 
 <div class="quick-actions">
@@ -24,13 +24,14 @@
   <h3>⚠️ Overdue Loans — Follow Up</h3>
   <div class="table-wrap">
   <table class="data">
-    <thead><tr><th>Loan</th><th>Customer</th><th>Due Date</th><th>Months Overdue</th><th class="num">Remaining Due</th></tr></thead>
+    <thead><tr><th>Loan</th><th>Customer</th><th>Due Date</th><th>Days Overdue</th><th>Months Overdue</th><th class="num">Remaining Due</th></tr></thead>
     <tbody>
       {% for item in totals.overdue %}
       <tr>
         <td><a href="{{ url_for('loans.loan_detail', loan_id=item.loan.loan_id) }}">Loan {{ item.loan.loan_id }}</a></td>
         <td>{{ item.customer.name if item.customer else '—' }}</td>
         <td>{{ item.due_date }}</td>
+        <td><strong>{{ item.days_overdue }}</strong></td>
         <td>{{ item.months_overdue }}</td>
         <td class="num money">{{ item.remaining | kyat }}</td>
       </tr>
@@ -47,12 +48,60 @@
     <canvas id="monthly-chart" data-series='{{ totals.monthly_series | tojson }}'></canvas>
     <div class="chart-legend"><span><span class="swatch swatch-green"></span>Deposits</span><span><span class="swatch swatch-gold"></span>Withdrawals</span></div>
   </div>
+  <div class="card chart-card">
+    <h3>Loans by Status</h3>
+    <canvas id="loans-by-status-chart" data-series='{{ totals.loans_by_status | tojson }}'></canvas>
+    <div class="chart-legend"><span><span class="swatch swatch-green"></span>Active</span><span><span class="swatch swatch-gold"></span>Paid</span><span><span class="swatch" style="background:#b3402e"></span>Defaulted</span></div>
+  </div>
+</div>
+
+<div class="grid grid-2">
   <div class="card">
     <h3>Recent Transactions</h3>
     {% set transactions = totals.recent_transactions %}
     {% set show_account = true %}
     {% include "components/txn_table.html" %}
     <p><a href="{{ url_for('transactions.transaction_list') }}">See all transactions →</a></p>
+  </div>
+  <div class="card">
+    <h3>Top Savers</h3>
+    <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Account</th><th>Customer</th><th class="num">Balance</th></tr></thead>
+      <tbody>
+        {% for row in totals.top_savers %}
+        <tr>
+          <td><a href="{{ url_for('accounts.account_detail', account_no=row.account.account_no) }}">{{ row.account.account_no }}</a></td>
+          <td>{{ row.customer.name if row.customer else '—' }}</td>
+          <td class="num money">{{ row.account.balance | kyat }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="empty-row">No savings accounts yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if session.get('role') == 'admin' %}
+    <h3 style="margin-top: 18px;">Recent Audit Activity</h3>
+    <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>When</th><th>Who</th><th>Action</th><th>What</th></tr></thead>
+      <tbody>
+        {% for entry in totals.recent_audit %}
+        <tr>
+          <td>{{ entry.created_at }}</td>
+          <td>{{ entry.actor }}</td>
+          <td>{{ entry.action }}</td>
+          <td>{{ entry.detail }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="empty-row">No audit entries yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p><a href="{{ url_for('audit.audit_list') }}">See the full audit log →</a></p>
+    {% endif %}
   </div>
 </div>
 

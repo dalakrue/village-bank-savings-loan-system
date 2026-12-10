@@ -48,7 +48,36 @@ class ReportService:
             "interest_earned": to_money(interest_earned),
             "recent_transactions": transactions,
             "monthly_series": self.monthly_series(months=6),
+            # Phase 4 additions (the existing keys above are unchanged).
+            "top_savers": self.top_savers(limit=5),
+            "loans_by_status": self.loans_by_status(loans),
+            "recent_audit": self.repo.list_audit(limit=8),
         }
+
+    def top_savers(self, limit=5):
+        """The biggest ACTIVE savings balances, with the customer
+        name — the bank's best savers, for the dashboard."""
+        accounts = [a for a in self.repo.list_accounts()
+                    if a.status == "ACTIVE"]
+        accounts.sort(key=lambda a: a.balance, reverse=True)
+        rows = []
+        for account in accounts[:limit]:
+            rows.append({
+                "account": account,
+                "customer": self.repo.get_customer(account.customer_id),
+            })
+        return rows
+
+    def loans_by_status(self, loans=None):
+        """Count of loans per status (ACTIVE / PAID / DEFAULTED),
+        in a fixed order — the dashboard's second chart. A status
+        with no loans still appears, with 0."""
+        loans = loans if loans is not None else self.repo.list_loans()
+        counts = {"ACTIVE": 0, "PAID": 0, "DEFAULTED": 0}
+        for loan in loans:
+            counts[loan.status] = counts.get(loan.status, 0) + 1
+        return [{"status": status, "count": counts[status]}
+                for status in ("ACTIVE", "PAID", "DEFAULTED")]
 
     def overdue_loans(self, loans=None):
         """ACTIVE loans whose due date has passed with money still
@@ -73,6 +102,9 @@ class ReportService:
                 "remaining": remaining,
                 "months_overdue": months_overdue(
                     loan.start_date, loan.months, today),
+                # Phase 4: exact days past due, for the dashboard
+                # follow-up list (months alone hide how urgent it is).
+                "days_overdue": (today - due).days,
             })
         overdue.sort(key=lambda item: item["due_date"])
         return overdue

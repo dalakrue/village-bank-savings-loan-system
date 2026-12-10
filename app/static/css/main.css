@@ -130,3 +130,19 @@ a:hover { color: var(--green-900); }
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
   .topbar { padding: 10px 16px; }
 }
+
+/* Phase 4: global search box + language toggle in the top bar. */
+.topbar-search { display: flex; gap: 6px; align-items: center; }
+.topbar-search input {
+  padding: 7px 10px; border: 1px solid #b9c8bf; border-radius: 8px;
+  min-width: 220px; font-size: 0.9rem;
+}
+.lang-toggle { font-size: 0.9rem; white-space: nowrap; }
+.lang-toggle a { color: var(--green-900); text-decoration: none; padding: 2px 4px; }
+.lang-toggle a.active { font-weight: 700; text-decoration: underline; }
+
+/* Phase 4: verdict colours for the eligibility check. */
+.verdict { font-weight: 700; padding: 2px 10px; border-radius: 20px; font-size: 0.9rem; }
+.verdict-pass { background: #dff0e4; color: #14663f; }
+.verdict-review { background: #fdf3d0; color: #7a5b00; }
+.verdict-reject { background: #fbe3e3; color: #8f1d1d; }

@@ -15,6 +15,16 @@ from flask import Blueprint, current_app, flash, redirect, render_template, \
 auth_bp = Blueprint("auth", __name__)
 
 
+def current_actor():
+    """Username of the signed-in staff member, for audit rows."""
+    return session.get("staff", "staff")
+
+
+def current_role():
+    """'staff' or 'admin' for the signed-in user."""
+    return session.get("role", "staff")
+
+
 def _update_env_password(new_password: str) -> bool:
     """Rewrite the VB_STAFF_PASSWORD line in the local .env file,
     if one exists next to the project (BASE_DIR/.env). Returns True
@@ -50,14 +60,38 @@ def login_required(view):
     return wrapped
 
 
+def admin_required(view):
+    """Admin only (Phase 4 roles): change password, post monthly
+    interest, view the audit log. A staff login is sent back to
+    the dashboard with an explanation, not a bare error page."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("staff"):
+            return redirect(url_for("auth.login"))
+        if session.get("role") != "admin":
+            flash("Admin only — sign in as admin to do that.")
+            return redirect(url_for("accounts.dashboard"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
         user = request.form.get("username", "")
         password = request.form.get("password", "")
         cfg = current_app.config
+        # Two demo logins (Phase 4 roles): the staff login can do
+        # the day-to-day work; the admin login can also change
+        # the password, post monthly interest and view the audit
+        # log. Both come from the environment (.env) — see config.
         if user == cfg["STAFF_USER"] and password == cfg["STAFF_PASSWORD"]:
             session["staff"] = user
+            session["role"] = "staff"
+            return redirect(url_for("accounts.dashboard"))
+        if user == cfg["ADMIN_USER"] and password == cfg["ADMIN_PASSWORD"]:
+            session["staff"] = user
+            session["role"] = "admin"
             return redirect(url_for("accounts.dashboard"))
         flash("Wrong username or password.")
     return render_template("login.html")
@@ -66,11 +100,12 @@ def login():
 @auth_bp.route("/logout")
 def logout():
     session.pop("staff", None)
+    session.pop("role", None)
     return redirect(url_for("auth.login"))
 
 
 @auth_bp.route("/change-password", methods=["GET", "POST"])
-@login_required
+@admin_required
 def change_password():
     """Change the staff password. It updates the running app and,
     locally, the .env file so the new password survives a restart.
@@ -89,6 +124,10 @@ def change_password():
         else:
             current_app.config["STAFF_PASSWORD"] = new
             saved = _update_env_password(new)
+            from app.services.audit_service import AuditService
+            AuditService(current_app.extensions["repo"]).record(
+                current_actor(), "PASSWORD_CHANGED", "SYSTEM", "",
+                "Staff password changed.")
             if saved:
                 flash("Password changed and saved in .env.")
             else:

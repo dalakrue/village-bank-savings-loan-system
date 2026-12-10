@@ -22,7 +22,8 @@ without it installed.
 
 from decimal import Decimal
 
-from app.models import Customer, Loan, SavingsAccount, Transaction
+from app.models import AuditLog, Customer, InterestPosting, Loan, \
+    SavingsAccount, Transaction
 from app.repositories.base import Repository
 
 
@@ -251,7 +252,103 @@ class IbmiOdbcRepository(Repository):
         )
         return _dec(row[0])
 
+    # --- Audit log (Phase 4) ---
+    def add_audit(self, entry: AuditLog) -> AuditLog:
+        cur = self.conn.execute(
+            "INSERT INTO THET1.AUDITLOG"
+            " (ACTOR, ACTION, ENTITY_TYPE, ENTITY_ID, DETAIL)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (entry.actor, entry.action, entry.entity_type,
+             entry.entity_id, entry.detail),
+        )
+        cur.execute("SELECT IDENTITY_VAL_LOCAL() FROM SYSIBM.SYSDUMMY1")
+        entry.audit_id = int(cur.fetchone()[0])
+        return entry
+
+    def list_audit(self, limit=100, action=None, actor=None,
+                   date_from=None, date_to=None):
+        sql = ("SELECT AUDIT_ID, ACTOR, ACTION, ENTITY_TYPE,"
+               " ENTITY_ID, DETAIL, CREATED_AT FROM THET1.AUDITLOG"
+               " WHERE 1 = 1")
+        params = []
+        if action:
+            sql += " AND ACTION = ?"
+            params.append(action)
+        if actor:
+            sql += " AND ACTOR = ?"
+            params.append(actor)
+        if date_from:
+            sql += " AND DATE(CREATED_AT) >= DATE(?)"
+            params.append(date_from)
+        if date_to:
+            sql += " AND DATE(CREATED_AT) <= DATE(?)"
+            params.append(date_to)
+        sql += (" ORDER BY AUDIT_ID DESC"
+                " FETCH FIRST ? ROWS ONLY")
+        params.append(int(limit))
+        rows = self._all(sql, tuple(params))
+        return [self._audit(r) for r in rows]
+
+    # --- Monthly interest postings (Phase 4) ---
+    def get_interest_posting(self, month):
+        row = self._one(
+            "SELECT MONTH, DAYS, ACCOUNTS_COUNT, TOTAL_INTEREST,"
+            " POSTED_BY, POSTED_AT FROM THET1.INTPOST WHERE MONTH = ?",
+            (month,),
+        )
+        return self._posting(row) if row else None
+
+    def save_interest_posting(self, posting: InterestPosting) \
+            -> InterestPosting:
+        if self.get_interest_posting(posting.month) is not None:
+            raise ValueError(
+                f"Interest for {posting.month} was already posted.")
+        self.conn.execute(
+            "INSERT INTO THET1.INTPOST"
+            " (MONTH, DAYS, ACCOUNTS_COUNT, TOTAL_INTEREST, POSTED_BY)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (posting.month, posting.days, posting.accounts_count,
+             str(posting.total_interest), posting.posted_by),
+        )
+        return self.get_interest_posting(posting.month)
+
+    def list_interest_postings(self):
+        rows = self._all(
+            "SELECT MONTH, DAYS, ACCOUNTS_COUNT, TOTAL_INTEREST,"
+            " POSTED_BY, POSTED_AT FROM THET1.INTPOST ORDER BY MONTH DESC"
+        )
+        return [self._posting(r) for r in rows]
+
+    # --- Global search (Phase 4) ---
+    def search_accounts(self, query):
+        query = (query or "").strip()
+        if not query:
+            return self.list_accounts()
+        rows = self._all(
+            "SELECT ACCOUNT_NO, CUSTOMER_ID, BALANCE, RATE_PERCENT,"
+            " OPENED_AT, STATUS FROM THET1.SAVACCT"
+            " WHERE ACCOUNT_NO LIKE ? ORDER BY ACCOUNT_NO"
+            " FETCH FIRST 50 ROWS ONLY",
+            (f"%{query}%",),
+        )
+        return [self._account(r) for r in rows]
+
     # --- Row mapping (pyodbc returns tuples, in SELECT order) ---
+    @staticmethod
+    def _audit(r) -> AuditLog:
+        return AuditLog(audit_id=int(r[0]), actor=r[1].strip(),
+                        action=r[2].strip(), entity_type=r[3].strip(),
+                        entity_id=(r[4] or "").strip(),
+                        detail=(r[5] or "").strip(),
+                        created_at=str(r[6]) if r[6] else None)
+
+    @staticmethod
+    def _posting(r) -> InterestPosting:
+        return InterestPosting(month=r[0].strip(), days=int(r[1]),
+                               accounts_count=int(r[2]),
+                               total_interest=_dec(r[3]),
+                               posted_by=r[4].strip(),
+                               posted_at=str(r[5]) if r[5] else None)
     @staticmethod
     def _customer(r) -> Customer:
         return Customer(customer_id=int(r[0]), name=r[1].strip(),

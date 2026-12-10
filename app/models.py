@@ -54,3 +54,33 @@ class Transaction:
     balance_after: Decimal = Decimal("0.00")
     txn_at: Optional[str] = None
     note: str = ""
+
+
+@dataclass
+class AuditLog:
+    """One staff action: who did what, when, to which record.
+
+    This is NOT a copy of Transaction — Transaction is the money
+    trail per account; AuditLog is the staff-action trail for
+    the whole bank, including actions that move no money
+    (customer edits, password changes, interest postings).
+    """
+    audit_id: Optional[int] = None
+    actor: str = ""        # staff username, e.g. "staff" or "admin"
+    action: str = ""       # DEPOSIT, WITHDRAW, LOAN_CREATED, ...
+    entity_type: str = ""  # CUSTOMER, ACCOUNT, LOAN, SYSTEM
+    entity_id: str = ""    # customer_id / account_no / loan_id
+    detail: str = ""       # human-readable "what happened"
+    created_at: Optional[str] = None
+
+
+@dataclass
+class InterestPosting:
+    """One monthly interest posting. `month` is the primary key
+    ('YYYY-MM'), so a month can never be posted twice."""
+    month: str = ""            # 'YYYY-MM'
+    days: int = 0              # days in that month
+    accounts_count: int = 0    # accounts that earned interest
+    total_interest: Decimal = Decimal("0.00")
+    posted_by: str = ""
+    posted_at: Optional[str] = None

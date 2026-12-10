@@ -5,6 +5,17 @@
 <div class="card" style="max-width: 640px;">
   <h2>New Loan</h2>
   <p class="text-muted">The loan money is paid into the customer's savings account at once. The monthly payment is calculated by the same formula as the COBOL program LOANINT.</p>
+  <p class="text-muted">Before the loan is created, an eligibility check runs on the real data (savings balance, active loans, monthly repayment). A <strong>Reject</strong> blocks the loan; <strong>Pass</strong> and <strong>Review</strong> create it. You can also <a href="{{ url_for('loans.loan_eligibility') }}">check eligibility first, without creating a loan</a>.</p>
+  {% if eligibility %}
+  <div class="card" style="border-left: 4px solid {{ '#b3402e' if eligibility.verdict == 'REJECT' else '#c9a227' if eligibility.verdict == 'REVIEW' else '#1a7f5e' }};">
+    <h3>Eligibility Check</h3>
+    <p><span class="verdict verdict-{{ eligibility.verdict | lower }}">{{ eligibility.verdict }}</span></p>
+    <ul>
+      {% for reason in eligibility.reasons %}<li>{{ reason }}</li>{% endfor %}
+    </ul>
+    <p class="text-muted">Savings {{ eligibility.savings_balance | kyat }} · {{ eligibility.active_loans }} active loan(s) · Monthly payment {{ eligibility.monthly_payment | kyat }}</p>
+  </div>
+  {% endif %}
   <form method="post" class="stacked">
     <label>Customer
       <select name="customer_id" required>

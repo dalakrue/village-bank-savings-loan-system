@@ -10,7 +10,7 @@ lives in app/services/customer_service.py.
 from flask import Blueprint, current_app, flash, redirect, render_template, \
     request, url_for
 
-from app.routes.auth import login_required
+from app.routes.auth import current_actor, login_required
 from app.services.customer_service import CustomerService
 
 customers_bp = Blueprint("customers", __name__)
@@ -53,7 +53,8 @@ def edit_customer(customer_id):
                 request.form.get("name", ""),
                 request.form.get("village", ""),
                 request.form.get("phone", ""),
-                request.form.get("id_card", ""))
+                request.form.get("id_card", ""),
+                actor=current_actor())
             flash("Customer updated.")
             return redirect(url_for("accounts.customer_detail",
                                     customer_id=customer_id))

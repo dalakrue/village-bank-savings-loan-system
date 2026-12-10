@@ -46,7 +46,7 @@ class UiTestCase(BankTestCase):
         self.make_customer()
         today = date.today()
         for path in ("/", "/customers", "/loans", "/transactions",
-                     "/reports", "/change-password",
+                     "/reports",
                      "/accounts/SV-0001", "/accounts/SV-0001/statement",
                      "/customers/1/edit", "/customers/new",
                      "/accounts/new", "/loans/new"):

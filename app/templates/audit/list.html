@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block page_title %}Audit Log{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="page-head">
+    <div><h2>Audit Log</h2><p>Who did what, when — every deposit, withdrawal, loan, repayment, customer edit, password change and interest posting. Admin only.</p></div>
+  </div>
+  <form method="get" action="{{ url_for('audit.audit_list') }}" class="inline-form">
+    <label>Action
+      <select name="action">
+        <option value="">All actions</option>
+        {% for a in actions %}<option value="{{ a }}" {{ 'selected' if action == a else '' }}>{{ a }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Who
+      <select name="actor">
+        <option value="">Everyone</option>
+        {% for a in actors %}<option value="{{ a }}" {{ 'selected' if actor == a else '' }}>{{ a }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>From <input type="date" name="from" value="{{ date_from or '' }}"></label>
+    <label>To <input type="date" name="to" value="{{ date_to or '' }}"></label>
+    <button type="submit" class="btn">Filter</button>
+    {% if action or actor or date_from or date_to %}<a class="btn btn-outline" href="{{ url_for('audit.audit_list') }}">Clear</a>{% endif %}
+  </form>
+  <p>{{ entries|length }} entr{{ 'ies' if entries|length != 1 else 'y' }} shown (newest first, latest 200)</p>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>What Happened</th></tr></thead>
+    <tbody>
+      {% for e in entries %}
+      <tr>
+        <td>{{ e.created_at }}</td>
+        <td>{{ e.actor }}</td>
+        <td>{{ e.action }}</td>
+        <td>{{ e.entity_type }} {{ e.entity_id }}</td>
+        <td>{{ e.detail }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty-row">No audit entries yet — do a deposit or a loan and it will appear here.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}

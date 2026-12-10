@@ -57,6 +57,13 @@ class WebTestCase(unittest.TestCase):
                                       "password": password},
                                 follow_redirects=True)
 
+    def _login_admin(self, password="admin123"):
+        # Phase 4: the admin login (admin / admin123 by default).
+        return self.client.post("/login",
+                                data={"username": "admin",
+                                      "password": password},
+                                follow_redirects=True)
+
     def test_healthz_needs_no_login(self):
         response = self.client.get("/healthz")
         self.assertEqual(response.status_code, 200)
@@ -144,7 +151,9 @@ class WebTestCase(unittest.TestCase):
         self.assertIn(b"LOAN_REPAY", response.data)
 
     def test_change_password(self):
-        self._login()
+        # Phase 4: change password is admin-only. The admin
+        # changes the staff password; staff then logs in with it.
+        self._login_admin()
         response = self.client.post(
             "/change-password",
             data={"current_password": "staff123",
@@ -156,6 +165,7 @@ class WebTestCase(unittest.TestCase):
         self.assertIn(b"Dashboard", self._login("newpass1").data)
 
         # Wrong current password is rejected.
+        self._login_admin()
         response = self.client.post(
             "/change-password",
             data={"current_password": "nope",

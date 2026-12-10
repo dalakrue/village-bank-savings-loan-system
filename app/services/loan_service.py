@@ -9,6 +9,7 @@ and repayments on IBM i.
 from decimal import Decimal
 
 from app.models import Loan, Transaction
+from app.services.audit_service import AuditService
 from app.services.interest import loan_total_interest, monthly_payment, to_money
 
 
@@ -17,7 +18,7 @@ class LoanService:
         self.repo = repo
 
     def create_loan(self, customer_id, account_no, principal,
-                    rate_percent="12.00", months=12) -> Loan:
+                    rate_percent="12.00", months=12, actor="staff") -> Loan:
         """Create a loan. The monthly payment is calculated here
         (COBOL LOANINT formula); it is stored on the loan record."""
         principal = to_money(principal)
@@ -44,9 +45,15 @@ class LoanService:
             account_no=account_no, loan_id=loan.loan_id,
             txn_type="LOAN_DISBURSE", amount=principal,
             balance_after=account.balance, note="Loan disbursed"))
+        AuditService(self.repo).record(
+            actor, "LOAN_CREATED", "LOAN", loan.loan_id,
+            f"Loan {loan.loan_id} created: {principal:,.2f} Ks for "
+            f"{months} months at {rate_percent}%, monthly payment "
+            f"{payment:,.2f} Ks, disbursed to {account_no}.")
         return loan
 
-    def record_repayment(self, loan_id, amount, note="") -> Loan:
+    def record_repayment(self, loan_id, amount, note="", actor="staff") \
+            -> Loan:
         """Record one repayment. When the total repaid reaches
         principal + total interest, the loan is marked PAID."""
         amount = to_money(amount)
@@ -71,6 +78,10 @@ class LoanService:
         if self.repo.total_repaid(loan.loan_id) >= total_due:
             loan.status = "PAID"
             self.repo.save_loan(loan)
+        AuditService(self.repo).record(
+            actor, "LOAN_REPAY", "LOAN", loan.loan_id,
+            f"Repayment {amount:,.2f} Ks on loan {loan.loan_id}; "
+            f"status now {loan.status}.")
         return loan
 
     def remaining_due(self, loan_id) -> Decimal:

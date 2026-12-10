@@ -11,6 +11,7 @@
     </div>
     <div class="actions">
       <a class="btn btn-outline" href="{{ url_for('accounts.account_statement', account_no=account.account_no) }}">🖨 Print Statement</a>
+      <a class="btn btn-outline" href="{{ url_for('exports.account_passbook', account_no=account.account_no) }}">📖 Passbook</a>
       <a class="btn btn-outline" href="{{ url_for('accounts.customer_detail', customer_id=customer.customer_id) }}">Customer</a>
     </div>
   </div>

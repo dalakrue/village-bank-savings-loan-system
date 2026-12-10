@@ -6,6 +6,7 @@ phone and ID card are optional, as on the new-customer form.
 """
 
 from app.models import Customer
+from app.services.audit_service import AuditService
 
 
 class CustomerService:
@@ -13,7 +14,7 @@ class CustomerService:
         self.repo = repo
 
     def update_customer(self, customer_id, name, village, phone="",
-                        id_card="") -> Customer:
+                        id_card="", actor="staff") -> Customer:
         """Update an existing customer. Raises ValueError if the
         customer does not exist or name/village are blank."""
         customer = self.repo.get_customer(customer_id)
@@ -27,4 +28,8 @@ class CustomerService:
         customer.village = village
         customer.phone = (phone or "").strip()
         customer.id_card = (id_card or "").strip()
-        return self.repo.update_customer(customer)
+        customer = self.repo.update_customer(customer)
+        AuditService(self.repo).record(
+            actor, "CUSTOMER_UPDATED", "CUSTOMER", customer_id,
+            f"Customer {customer_id} updated: {name}, {village}.")
+        return customer

@@ -151,3 +151,95 @@ the live gunicorn smoke test — no screenshots were taken.
   references it. It stays in the repo because the snapshot
   push cannot delete files; it is harmless and can be deleted
   from GitHub by hand later if wanted.
+
+---
+
+# Validation — Phase 4 (December 10, 2026)
+
+Honest results only. Every number below was actually run in
+this VM. Nothing was invented, and what could NOT be checked
+is listed at the bottom.
+
+## Environment
+
+- Python 3.12.3, Flask 3.1.0, gunicorn 22.0.0 (existing `.venv`
+  from `requirements.txt`)
+- SQLite (Python built-in), no IBM i access from this VM
+- COBOL unchanged in Phase 4 (the interest rule did not change)
+
+## Results
+
+| # | Check | Result |
+|---|---|---|
+| 1 | `python -m py_compile` on all new/changed Python files | PASS |
+| 2 | `python -m unittest discover -s tests` — 58 tests | PASS — 58/58 (was 38/38 in Phase 3; +20 new in `tests/test_phase4.py`) |
+| 3 | Audit log: deposit/withdraw/loan/repay write audit rows with actor, action, detail | PASS |
+| 4 | Audit log: customer edit writes CUSTOMER_UPDATED with actor admin | PASS |
+| 5 | Audit page: staff redirected with "Admin only", admin sees the log + action filter | PASS |
+| 6 | Eligibility: PASS (500,000 savings, 1,000,000 loan, payment 88,848.79), REJECT below 10% savings, REVIEW with 1 active loan, REJECT with 2 active loans | PASS |
+| 7 | Eligibility: REJECT blocks loan creation on the new-loan form (0 loans created) | PASS |
+| 8 | Monthly interest posting: Dec 2026, 31 days, 500,000 at 6% = 2,547.95 Ks; second post returns already-posted, balance unchanged at 502,547.95 | PASS — idempotent |
+| 9 | Interest page: staff blocked, admin posts, re-post refused with "nothing was posted again" | PASS |
+| 10 | CSV exports: customers/loans/transactions return `text/csv` with headers + real rows | PASS |
+| 11 | Passbook page renders with holder, balance, entries, Print button; linked from the account page | PASS |
+| 12 | Dashboard: Days Overdue column, Top Savers, second chart (Loans by Status, canvas `loans-by-status-chart`), existing monthly chart kept | PASS |
+| 13 | Dashboard: Recent Audit Activity card visible to admin only, hidden for staff | PASS |
+| 14 | Language toggle: `/lang/my` shows Myanmar nav + stat cards (ဖောက်သည်များ, စုစုပေါင်းစုငွေ), `/lang/en` restores English | PASS |
+| 15 | Roles: admin login shows "Admin" + Audit Log / Post Interest links; staff cannot open /audit, /interest, /change-password | PASS |
+| 16 | Global search: finds "Mya Mya" by name and SV-0001 by account number; no match shows "No customers match" / "No accounts match" | PASS |
+| 17 | Production guard: `VB_ENV=production` + default admin password `admin123` | PASS — app refuses to start with a clear error (verified live); real passwords start fine |
+| 18 | Live gunicorn smoke test (`gunicorn wsgi:app`, 1 worker, 2 threads, production env, temp SQLite) — 33 checks | PASS — all 33: healthz, staff login, every staff page 200, all 3 CSV exports, staff blocked from admin pages, REJECT blocks a 6,000,000 loan, PASS creates a loan, deposit 50,000 into SV-0002, audit log shows the deposit, post interest 2026-12 then re-post refused, Myanmar toggle on/off, admin change-password page, 0 errors in the gunicorn log |
+| 19 | Secret scan (passwords / tokens / real personal data) | PASS — only the documented demo logins `staff` / `staff123` and `admin` / `admin123` in `.env.example`, config defaults, the login-page note, README/docs and test-only passwords in `tests/`; supervisor phone 09-978408227 is a business contact from the GIC HR email; no supervisor email anywhere (none is known) |
+
+## Intentional changes to older tests (not bugs)
+
+1. **Change password is now admin-only.** `test_web.py`
+   `test_change_password` now logs in as admin, changes the
+   staff password, and then logs in as staff with the new
+   password. The rule changed on purpose (Phase 4 roles).
+2. **`/change-password` left the staff page list.**
+   `test_ui.py` `test_every_staff_page_renders_when_logged_in`
+   no longer includes `/change-password`, because staff are
+   now redirected from it. Admin access to that page is
+   covered by the Phase 4 tests.
+
+## Bugs found by this validation — and fixed
+
+1. **Smoke script expected the wrong balance.** The first
+   smoke run failed 5 checks: 4 were script bugs (urllib
+   follows redirects, so "blocked" pages returned 200;
+   `jsonify` adds a newline to `/healthz`), and 1 was a
+   wrong expectation (the audit detail said 800,000.00 Ks,
+   not 300,000.00 Ks, because the loan disbursement of
+   500,000 Ks happened before the 50,000 Ks deposit). The
+   app was correct in all 5 cases; the script was fixed and
+   re-run from a fresh database — all 33 checks passed.
+
+## NOT validated (honest gaps)
+
+- **IBM i repository new methods not run.** `add_audit`,
+  `list_audit`, `get/save/list_interest_posting` and
+  `search_accounts` in `ibmi_odbc_repo.py`, and the new
+  `AUDITLOG` / `INTPOST` tables in `db/ibmi-ddl.sql`, were
+  not executed on PUB400 — no IBM i access from this VM.
+  The SQL was written to match the existing ibmi methods
+  and the THET1 DDL. Liam must run the new DDL in ACS Run
+  SQL Scripts before switching `VB_DB=ibmi`.
+- **RPGLE does not compile here** (same as Phases 2–3).
+  The 4 RPGLE members were not changed in Phase 4.
+- **COBOL not re-run in Phase 4.** The interest rule did
+  not change, so no COBOL change was made and the Phase 2
+  COBOL/Python agreement (66,185.45) still stands; the
+  COBOL programs were not re-compiled in this phase.
+- **The new CSS/JS were not seen in a real browser** —
+  pages were rendered and served by Flask/gunicorn and the
+  HTML was checked, but no screenshot was taken in this VM.
+  Liam must open the live Render site after it redeploys
+  and look at the dashboard (second chart, top savers),
+  the audit log and the Myanmar toggle.
+- **Render redeploy is automatic but was not waited for.**
+  The push triggers it (2–5 minutes); the site is updated
+  only after Render shows "Deploy succeeded | Live".
+- **Old `app/static/style.css` is unused** (same as Phase 3).
+  No template references it. It stays in the repo because
+  the snapshot push cannot delete files.

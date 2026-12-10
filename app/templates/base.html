@@ -24,28 +24,42 @@
     </div>
     <nav class="side-nav">
       <span class="nav-label">Bank</span>
-      <a href="{{ url_for('accounts.dashboard') }}" class="{{ 'active' if request.endpoint == 'accounts.dashboard' else '' }}"><span class="nav-icon">▦</span> Dashboard</a>
-      <a href="{{ url_for('customers.customer_list') }}" class="{{ 'active' if request.endpoint in ('customers.customer_list', 'accounts.customer_detail') else '' }}"><span class="nav-icon">👥</span> Customers</a>
-      <a href="{{ url_for('loans.loan_list') }}" class="{{ 'active' if request.endpoint in ('loans.loan_list', 'loans.loan_detail') else '' }}"><span class="nav-icon">💰</span> Loans</a>
-      <a href="{{ url_for('transactions.transaction_list') }}" class="{{ 'active' if request.endpoint == 'transactions.transaction_list' else '' }}"><span class="nav-icon">📋</span> Transactions</a>
-      <a href="{{ url_for('reports.report_index') }}" class="{{ 'active' if request.endpoint == 'reports.report_index' else '' }}"><span class="nav-icon">📊</span> Reports</a>
+      <a href="{{ url_for('accounts.dashboard') }}" class="{{ 'active' if request.endpoint == 'accounts.dashboard' else '' }}"><span class="nav-icon">▦</span> {{ t('dashboard') }}</a>
+      <a href="{{ url_for('customers.customer_list') }}" class="{{ 'active' if request.endpoint in ('customers.customer_list', 'accounts.customer_detail') else '' }}"><span class="nav-icon">👥</span> {{ t('customers') }}</a>
+      <a href="{{ url_for('loans.loan_list') }}" class="{{ 'active' if request.endpoint in ('loans.loan_list', 'loans.loan_detail') else '' }}"><span class="nav-icon">💰</span> {{ t('loans') }}</a>
+      <a href="{{ url_for('transactions.transaction_list') }}" class="{{ 'active' if request.endpoint == 'transactions.transaction_list' else '' }}"><span class="nav-icon">📋</span> {{ t('transactions') }}</a>
+      <a href="{{ url_for('reports.report_index') }}" class="{{ 'active' if request.endpoint == 'reports.report_index' else '' }}"><span class="nav-icon">📊</span> {{ t('reports') }}</a>
+      {% if session.get('role') == 'admin' %}
+      <a href="{{ url_for('audit.audit_list') }}" class="{{ 'active' if request.endpoint == 'audit.audit_list' else '' }}"><span class="nav-icon">🔍</span> {{ t('audit_log') }}</a>
+      <a href="{{ url_for('interest.interest_index') }}" class="{{ 'active' if request.endpoint == 'interest.interest_index' else '' }}"><span class="nav-icon">📈</span> {{ t('post_interest') }}</a>
+      {% endif %}
       <span class="nav-label">New</span>
-      <a href="{{ url_for('accounts.new_customer') }}"><span class="nav-icon">＋</span> New Customer</a>
-      <a href="{{ url_for('accounts.new_account') }}"><span class="nav-icon">＋</span> New Account</a>
-      <a href="{{ url_for('loans.new_loan') }}"><span class="nav-icon">＋</span> New Loan</a>
+      <a href="{{ url_for('accounts.new_customer') }}"><span class="nav-icon">＋</span> {{ t('new_customer') }}</a>
+      <a href="{{ url_for('accounts.new_account') }}"><span class="nav-icon">＋</span> {{ t('new_account') }}</a>
+      <a href="{{ url_for('loans.new_loan') }}"><span class="nav-icon">＋</span> {{ t('new_loan') }}</a>
       <span class="nav-label">Staff</span>
-      <a href="{{ url_for('auth.change_password') }}"><span class="nav-icon">🔑</span> Change Password</a>
-      <a href="{{ url_for('auth.logout') }}"><span class="nav-icon">↩</span> Logout</a>
+      {% if session.get('role') == 'admin' %}
+      <a href="{{ url_for('auth.change_password') }}"><span class="nav-icon">🔑</span> {{ t('change_password') }}</a>
+      {% endif %}
+      <a href="{{ url_for('auth.logout') }}"><span class="nav-icon">↩</span> {{ t('logout') }}</a>
     </nav>
-    <div class="side-user">Signed in as<br><strong>{{ session['staff'] }}</strong><br>Staff — GIC Myanmar</div>
+    <div class="side-user">Signed in as<br><strong>{{ session['staff'] }}</strong><br>{{ session.get('role', 'staff') | title }} — GIC Myanmar</div>
   </aside>
   <div class="main-col">
     <div class="topbar">
       <button class="menu-btn" id="menu-btn" type="button" aria-label="Menu">☰ Menu</button>
       <h1>{% block page_title %}Village Bank{% endblock %}</h1>
       <div class="topbar-right">
-        <a class="btn btn-outline btn-small" href="{{ url_for('reports.report_index') }}">Reports</a>
-        <a class="btn btn-gold btn-small" href="{{ url_for('accounts.new_customer') }}">+ New Customer</a>
+        <form method="get" action="{{ url_for('search.search') }}" class="topbar-search" role="search">
+          <input name="q" value="{{ request.args.get('q', '') if request.endpoint == 'search.search' else '' }}" placeholder="{{ t('search_placeholder') }}" aria-label="{{ t('search') }}">
+          <button type="submit" class="btn btn-outline btn-small">{{ t('search') }}</button>
+        </form>
+        <span class="lang-toggle" title="English / Myanmar — navigation and dashboard cards only">
+          <a href="{{ url_for('lang.set_language', code='en') }}" class="{{ 'active' if lang == 'en' else '' }}">EN</a> |
+          <a href="{{ url_for('lang.set_language', code='my') }}" class="{{ 'active' if lang == 'my' else '' }}">မြန်မာ</a>
+        </span>
+        <a class="btn btn-outline btn-small" href="{{ url_for('reports.report_index') }}">{{ t('reports') }}</a>
+        <a class="btn btn-gold btn-small" href="{{ url_for('accounts.new_customer') }}">+ {{ t('new_customer') }}</a>
       </div>
     </div>
     <main class="content">

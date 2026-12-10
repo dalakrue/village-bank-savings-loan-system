@@ -5,6 +5,9 @@
 <div class="card">
   <div class="page-head">
     <div><h2>All Transactions</h2><p>{{ transactions|length }} transaction{{ 's' if transactions|length != 1 else '' }} shown (newest first, latest 200)</p></div>
+    <div class="actions">
+      <a class="btn btn-outline" href="{{ url_for('exports.export_transactions') }}">⬇ Export CSV</a>
+    </div>
   </div>
   <form method="get" action="{{ url_for('transactions.transaction_list') }}" class="inline-form">
     <label>Type

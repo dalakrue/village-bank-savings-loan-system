@@ -8,7 +8,8 @@ setting (VB_DB), not rewriting the app.
 To add a new database, write one class implementing these methods.
 """
 
-from app.models import Customer, Loan, SavingsAccount, Transaction
+from app.models import AuditLog, Customer, InterestPosting, Loan, \
+    SavingsAccount, Transaction
 
 
 class Repository:
@@ -81,4 +82,37 @@ class Repository:
 
     def total_repaid(self, loan_id) -> object:
         """Total LOAN_REPAY amount recorded for one loan (Decimal)."""
+        raise NotImplementedError
+
+    # --- Audit log (Phase 4) ---
+    def add_audit(self, entry: AuditLog) -> AuditLog:
+        """Record one staff action (who / when / what)."""
+        raise NotImplementedError
+
+    def list_audit(self, limit=100, action=None, actor=None,
+                   date_from=None, date_to=None):
+        """Audit rows, newest first, with optional filters.
+        date_from / date_to are 'YYYY-MM-DD' strings (inclusive)."""
+        raise NotImplementedError
+
+    # --- Monthly interest postings (Phase 4) ---
+    def get_interest_posting(self, month) -> InterestPosting | None:
+        """The posting record for one 'YYYY-MM' month, or None if
+        that month has never been posted."""
+        raise NotImplementedError
+
+    def save_interest_posting(self, posting: InterestPosting) \
+            -> InterestPosting:
+        """Insert one posting record. Raises ValueError if that
+        month was already posted (the month is the primary key)."""
+        raise NotImplementedError
+
+    def list_interest_postings(self):
+        """Every posting, newest month first."""
+        raise NotImplementedError
+
+    # --- Global search (Phase 4) ---
+    def search_accounts(self, query):
+        """Accounts whose account number contains `query`
+        (at most 50 rows). Empty query lists all accounts."""
         raise NotImplementedError

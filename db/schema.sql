@@ -57,6 +57,41 @@ CREATE INDEX IF NOT EXISTS idx_loan_customer
 CREATE INDEX IF NOT EXISTS idx_txn_account
     ON "TRANSACTION"(account_no, txn_at);
 
+-- Phase 4: audit log. One row per staff action (deposit,
+-- withdrawal, loan, repayment, customer edit, password change,
+-- monthly interest posting). This is the "who did what, when"
+-- record — it never duplicates TRANSACTION, which is the money
+-- trail per account; AUDIT_LOG is the staff-action trail for
+-- the whole bank, including actions that move no money
+-- (customer edits, password changes).
+CREATE TABLE IF NOT EXISTS AUDIT_LOG (
+    audit_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor       TEXT    NOT NULL,   -- staff username (and role)
+    action      TEXT    NOT NULL,   -- DEPOSIT, WITHDRAW, LOAN_CREATED, ...
+    entity_type TEXT    NOT NULL,   -- CUSTOMER, ACCOUNT, LOAN, SYSTEM
+    entity_id   TEXT,               -- customer_id / account_no / loan_id
+    detail      TEXT,               -- human-readable "what happened"
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_action
+    ON AUDIT_LOG(action, created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_entity
+    ON AUDIT_LOG(entity_type, entity_id);
+
+-- Phase 4: monthly interest postings. One row per month that
+-- has been posted ("2026-12"). The month is the primary key,
+-- so a month can never be posted twice — the posting service
+-- checks this row first (idempotency).
+CREATE TABLE IF NOT EXISTS INTEREST_POSTING (
+    month          TEXT    PRIMARY KEY,  -- 'YYYY-MM'
+    days           INTEGER NOT NULL,     -- days in that month
+    accounts_count INTEGER NOT NULL DEFAULT 0,
+    total_interest DECIMAL(13,2) NOT NULL DEFAULT 0.00,
+    posted_by      TEXT    NOT NULL,
+    posted_at      TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Seed data: invented SAMPLE data only. No real personal data.
 INSERT OR IGNORE INTO CUSTOMER (customer_id, name, village, phone, id_card)
 VALUES

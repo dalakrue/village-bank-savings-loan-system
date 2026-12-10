@@ -24,6 +24,22 @@
   <div class="progress"><span style="width: {{ (100 * paid_months / loan.months)|int if loan.months else 0 }}%"></span></div>
 </div>
 
+{% if eligibility %}
+<div class="card">
+  <h3>Eligibility Check — Would This Loan Be Approved Today?</h3>
+  <p><span class="verdict verdict-{{ eligibility.verdict | lower }}">{{ eligibility.verdict }}</span></p>
+  <ul>
+    {% for reason in eligibility.reasons %}<li>{{ reason }}</li>{% endfor %}
+  </ul>
+  <dl class="detail-list">
+    <div><dt>Savings Balance</dt><dd class="money">{{ eligibility.savings_balance | kyat }}</dd></div>
+    <div><dt>Active Loans (other)</dt><dd>{{ eligibility.active_loans }}</dd></div>
+    <div><dt>Monthly Payment</dt><dd class="money">{{ eligibility.monthly_payment | kyat }}</dd></div>
+  </dl>
+  <p class="text-muted">Rules: savings must be at least 10% of the loan amount; at most 1 other active loan (2+ is a Reject); a monthly payment above the whole savings balance is a Reject, above half is a Review.</p>
+</div>
+{% endif %}
+
 <div class="card">
   <h3>Record a Repayment</h3>
   <form method="post" class="stacked" style="max-width: 420px;">

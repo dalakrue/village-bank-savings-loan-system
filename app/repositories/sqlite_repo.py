@@ -10,7 +10,8 @@ import threading
 from decimal import Decimal
 from pathlib import Path
 
-from app.models import Customer, Loan, SavingsAccount, Transaction
+from app.models import AuditLog, Customer, InterestPosting, Loan, \
+    SavingsAccount, Transaction
 from app.repositories.base import Repository
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent.parent / "db" / "schema.sql"
@@ -230,7 +231,97 @@ class SqliteRepository(Repository):
         ).fetchone()
         return _dec(row["total"])
 
+    # --- Audit log (Phase 4) ---
+    def add_audit(self, entry: AuditLog) -> AuditLog:
+        cur = self._exec(
+            "INSERT INTO AUDIT_LOG"
+            " (actor, action, entity_type, entity_id, detail)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (entry.actor, entry.action, entry.entity_type,
+             entry.entity_id, entry.detail),
+        )
+        self._commit()
+        entry.audit_id = cur.lastrowid
+        return entry
+
+    def list_audit(self, limit=100, action=None, actor=None,
+                   date_from=None, date_to=None):
+        sql = "SELECT * FROM AUDIT_LOG WHERE 1 = 1"
+        params = []
+        if action:
+            sql += " AND action = ?"
+            params.append(action)
+        if actor:
+            sql += " AND actor = ?"
+            params.append(actor)
+        if date_from:
+            sql += " AND date(created_at) >= date(?)"
+            params.append(date_from)
+        if date_to:
+            sql += " AND date(created_at) <= date(?)"
+            params.append(date_to)
+        sql += " ORDER BY audit_id DESC LIMIT ?"
+        params.append(int(limit))
+        rows = self._exec(sql, tuple(params)).fetchall()
+        return [self._audit(r) for r in rows]
+
+    # --- Monthly interest postings (Phase 4) ---
+    def get_interest_posting(self, month):
+        row = self._exec(
+            "SELECT * FROM INTEREST_POSTING WHERE month = ?", (month,)
+        ).fetchone()
+        return self._posting(row) if row else None
+
+    def save_interest_posting(self, posting: InterestPosting) \
+            -> InterestPosting:
+        if self.get_interest_posting(posting.month) is not None:
+            raise ValueError(
+                f"Interest for {posting.month} was already posted.")
+        self._exec(
+            "INSERT INTO INTEREST_POSTING"
+            " (month, days, accounts_count, total_interest, posted_by)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (posting.month, posting.days, posting.accounts_count,
+             str(posting.total_interest), posting.posted_by),
+        )
+        self._commit()
+        return self.get_interest_posting(posting.month)
+
+    def list_interest_postings(self):
+        rows = self._exec(
+            "SELECT * FROM INTEREST_POSTING ORDER BY month DESC"
+        ).fetchall()
+        return [self._posting(r) for r in rows]
+
+    # --- Global search (Phase 4) ---
+    def search_accounts(self, query):
+        query = (query or "").strip()
+        if not query:
+            return self.list_accounts()
+        like = f"%{query}%"
+        rows = self._exec(
+            "SELECT * FROM SAVINGS_ACCOUNT WHERE account_no LIKE ?"
+            " ORDER BY account_no LIMIT 50",
+            (like,),
+        ).fetchall()
+        return [self._account(r) for r in rows]
+
     # --- Row mapping ---
+    @staticmethod
+    def _audit(r) -> AuditLog:
+        return AuditLog(audit_id=r["audit_id"], actor=r["actor"],
+                        action=r["action"], entity_type=r["entity_type"],
+                        entity_id=r["entity_id"] or "",
+                        detail=r["detail"] or "",
+                        created_at=r["created_at"])
+
+    @staticmethod
+    def _posting(r) -> InterestPosting:
+        return InterestPosting(month=r["month"], days=r["days"],
+                               accounts_count=r["accounts_count"],
+                               total_interest=_dec(r["total_interest"]),
+                               posted_by=r["posted_by"],
+                               posted_at=r["posted_at"])
     @staticmethod
     def _customer(r) -> Customer:
         return Customer(customer_id=r["customer_id"], name=r["name"],

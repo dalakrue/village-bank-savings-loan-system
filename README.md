@@ -36,6 +36,14 @@ used by COBOL, RPG on IBM i, and a Python Flask web application.
 | Loan list with remaining due and OVERDUE follow-up | Flask web (Phase 3) |
 | Monthly reports (by type, new loans, interest earned), printable | Flask web (Phase 3) |
 | Dashboard chart: deposits vs withdrawals, last 6 months | Flask web (Phase 3) |
+| Audit log — every staff action with who/when/what | Flask web (Phase 4, admin only) |
+| Loan eligibility check — Pass / Review / Reject with reasons | Flask web (Phase 4) |
+| Monthly interest posting — all active accounts, once per month | Flask web (Phase 4, admin only) |
+| CSV export (customers, loans, transactions) + printable passbook | Flask web (Phase 4) |
+| Dashboard: overdue days, top savers, recent audit, loans-by-status chart | Flask web (Phase 4) |
+| English / Myanmar toggle (navigation + dashboard cards) | Flask web (Phase 4) |
+| Staff roles — staff (day-to-day) and admin (password / interest / audit) | Flask web (Phase 4) |
+| Global search — customers by name/village/phone, accounts by number | Flask web (Phase 4) |
 
 ## Architecture (text diagram)
 
@@ -131,9 +139,26 @@ python scripts/seed.py
 python run.py
 ```
 
-Then open http://127.0.0.1:5000 — demo login `staff` / `staff123`
-(change this in `.env` before any real use, or on the
-Change Password page after logging in).
+Then open http://127.0.0.1:5000 — demo logins `staff` / `staff123`
+(day-to-day work) and `admin` / `admin123` (also: change password,
+post monthly interest, view the audit log). Change both in `.env`
+before any real use.
+
+## Staff roles (Phase 4)
+
+Two demo logins, from the environment (`.env` / Render dashboard):
+
+| Login | Role | Can do |
+|---|---|---|
+| `staff` / `VB_STAFF_PASSWORD` | staff | Everything day-to-day: customers, accounts, deposits, withdrawals, loans, repayments, reports, exports, search |
+| `admin` / `VB_ADMIN_PASSWORD` | admin | Everything staff can do, **plus**: change the staff password, post monthly interest, view the audit log |
+
+Set `VB_ADMIN_USER` / `VB_ADMIN_PASSWORD` in `.env` (see
+`.env.example`). In production a real admin password is required —
+the app refuses to start with the demo `admin123`, just as it
+refuses the demo staff password. The role is stored in the login
+session and shown in the sidebar; admin-only pages are guarded
+by `admin_required` in `app/routes/auth.py`.
 
 Local data lives in `instance/village-bank.db`, created by
 `scripts/seed.py` (safe to run twice — it never duplicates
@@ -184,8 +209,24 @@ A PythonAnywhere free fallback is in the same document.
 
 ## Status
 
-Phase 2 (this repo, Dec 10, 2026): everything in the foundation,
-plus customer search, customer detail page, month-by-month
+Phase 4 (this repo, Dec 10, 2026): audit log, loan eligibility
+check, monthly interest posting (idempotent per month), CSV
+export + printable passbook, dashboard improvements (overdue
+days, top savers, recent audit, loans-by-status chart),
+English/Myanmar toggle, staff/admin roles, and global search.
+Validation results: see [`docs/validation.md`](docs/validation.md)
+— 38 tests from Phase 3 plus the new Phase 4 tests, COBOL and
+Python agree exactly (loan total interest 66,185.45 on the
+1,000,000 / 12% / 12-month example).
+
+Phase 3 (Dec 10, 2026): beautiful bank UI, customer list with
+village filter, edit customer, close a zero-balance account,
+printable account statement, full transaction history with
+filters, loan list with remaining due and OVERDUE follow-up,
+monthly reports, dashboard chart.
+
+Phase 2 (Dec 10, 2026): everything in the foundation, plus
+customer search, customer detail page, month-by-month
 repayment schedule, change-password page, health check
 (`/healthz`), an idempotent seed/migration script
 (`scripts/seed.py`), a thread-safe SQLite repository (the live
@@ -193,10 +234,6 @@ gunicorn test found and fixed a thread crash), production
 guards (no default secret key in production, debug off), and
 free deployment config for Render (`render.yaml`, `Procfile`,
 `wsgi.py`) with click-by-click steps in `docs/deploy.md`.
-Validation results: see [`docs/validation.md`](docs/validation.md)
-— 23/23 tests pass, COBOL and Python agree exactly
-(loan total interest 66,185.45 on the 1,000,000 / 12% /
-12-month example).
 
 To be done by the student: create the free Render account
 and deploy (steps in `docs/deploy.md`); run it on PUB400

@@ -32,3 +32,10 @@ class Config:
     # Demo staff login. Change in .env before any real use.
     STAFF_USER = os.environ.get("VB_STAFF_USER", "staff")
     STAFF_PASSWORD = os.environ.get("VB_STAFF_PASSWORD", "staff123")
+    # Demo admin login (Phase 4 roles). The admin can change the
+    # password, post monthly interest and view the audit log;
+    # the staff login cannot. Change in .env before any real use.
+    # Set VB_ADMIN_PASSWORD to a real value in production — see
+    # app/__init__.py, which refuses the demo password there.
+    ADMIN_USER = os.environ.get("VB_ADMIN_USER", "admin")
+    ADMIN_PASSWORD = os.environ.get("VB_ADMIN_PASSWORD", "admin123")

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Post Monthly Interest{% endblock %}
+{% block page_title %}Post Monthly Interest{% endblock %}
+{% block content %}
+<div class="card" style="max-width: 640px;">
+  <h2>Post Monthly Interest</h2>
+  <p class="text-muted">Admin only. Pays every ACTIVE savings account its interest for the chosen month, using the same COBOL SAVINT formula as the per-account interest button (balance × rate × days in the month ÷ 36500). Each payment is recorded as an INTEREST transaction. <strong>A month can only be posted once</strong> — posting it again shows the first run and changes no balance.</p>
+  <form method="post" class="stacked">
+    <div class="form-row">
+      <label>Year <input name="year" type="number" min="2020" max="2100" value="{{ year }}" required></label>
+      <label>Month <input name="month" type="number" min="1" max="12" value="{{ month }}" required></label>
+    </div>
+    <p class="text-muted">Today is {{ today }} — the current month is the usual choice.</p>
+    <button type="submit" class="btn btn-gold">Post Interest for This Month</button>
+  </form>
+</div>
+
+{% if summary %}
+<div class="card" style="max-width: 640px;">
+  <h3>Result — {{ summary.month }}</h3>
+  <p>{{ 'Posted just now.' if summary.posted else 'Already posted earlier — nothing was posted again.' }}</p>
+  <dl class="detail-list">
+    <div><dt>Days in Month</dt><dd>{{ summary.days }}</dd></div>
+    <div><dt>Accounts Paid</dt><dd>{{ summary.accounts_count }}</dd></div>
+    <div><dt>Total Interest</dt><dd class="money">{{ summary.total_interest | kyat }}</dd></div>
+  </dl>
+  {% if summary.lines %}
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Account</th><th class="num">Balance Before</th><th class="num">Interest</th></tr></thead>
+    <tbody>
+      {% for line in summary.lines %}
+      <tr>
+        <td><a href="{{ url_for('accounts.account_detail', account_no=line.account_no) }}">{{ line.account_no }}</a></td>
+        <td class="num money">{{ line.balance_before | kyat }}</td>
+        <td class="num money">{{ line.interest | kyat }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Posting History</h3>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Month</th><th>Days</th><th>Accounts</th><th class="num">Total Interest</th><th>Posted By</th><th>Posted At</th></tr></thead>
+    <tbody>
+      {% for p in history %}
+      <tr>
+        <td>{{ p.month }}</td>
+        <td>{{ p.days }}</td>
+        <td>{{ p.accounts_count }}</td>
+        <td class="num money">{{ p.total_interest | kyat }}</td>
+        <td>{{ p.posted_by }}</td>
+        <td>{{ p.posted_at }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty-row">No month has been posted yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endblock %}
